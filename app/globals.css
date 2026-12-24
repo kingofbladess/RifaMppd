@@ -874,14 +874,70 @@ html[data-presenter] .photo-prep-alt, .is-mirror .photo-prep-alt { display: inli
 .xmas-done.is-names .w-name { font-size: 1.05rem; font-weight: 700; }
 
 /* Celular vertical y pantallas angostas en modo Solo nombres */
+.nombres-grid.is-readonly { grid-template-columns: 1fr; }
+.nombres-top-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.nombres-top-actions form { display: contents; }
+.nombres-audit-card { margin-top: 18px; }
+.audit-table-wrap { max-height: 420px; overflow-y: auto; }
+
 @media (max-width: 900px) and (max-aspect-ratio: 4/3) {
-  .xmas-page .winners-rail.is-names .w-name { display: inline; font-size: .82rem; max-width: 44vw; }
-  .xmas-page .winners-rail.is-names .float { padding: 6px 10px; }
+  .xmas-page .topbar { gap: 6px; }
+  .xmas-page .topbar-tools { gap: 6px; flex-wrap: nowrap; }
+  .xmas-page .topbar-tools .btn { min-height: 0; padding: 6px 10px; font-size: .78rem; white-space: nowrap; }
+  .xmas-page .topbar-tools form { display: contents; }
+  .xmas-page .winners-rail.is-names > .xmas-label { max-width: 72px; font-size: .62rem; }
+  .xmas-page .winners-rail.is-names .w-name { display: inline; font-size: .8rem; max-width: 42vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .xmas-page .winners-rail.is-names .float { padding: 6px 10px; gap: 6px; }
   .xmas-page .winners-rail.is-names .float:has(.w-del) { padding-right: 36px; }
-  .xmas-page .xmas-card.winner.is-names { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 14px; }
-  .xmas-page .xmas-card.winner.is-names .names-emblem svg { width: 38px; height: 38px; }
-  .xmas-page .xmas-card.winner.is-names .names-spotlight { font-size: 1.35rem; min-height: 1.6em; padding: 8px 10px; }
-  .xmas-page .xmas-card.winner.is-names .xmas-btn { margin-top: 2px; }
+  .xmas-page .xmas-card.winner.is-names { height: auto !important; max-height: none; width: 100%;
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 10px 12px; }
+  .xmas-page .xmas-card.winner.is-names .names-emblem svg { width: 28px; height: 28px; }
+  .xmas-page .xmas-card.winner.is-names .names-spotlight { font-size: clamp(1.08rem, 4.8vw, 1.45rem); min-height: 1.4em;
+    padding: 7px 10px; line-height: 1.18; -webkit-line-clamp: 2; }
+  .xmas-page .xmas-card.winner.is-names .xmas-btn { margin-top: 2px; min-height: 44px; padding: 9px 14px; font-size: 1rem; }
+}
+@media (max-width: 900px) and (max-aspect-ratio: 4/3) and (max-height: 700px) {
+  .xmas-page .xmas-card.winner.is-names .names-emblem { display: none; }
+}
+@media (max-width: 600px) {
+  .win-overlay.is-names { padding: 14px; overflow-y: auto; }
+  .win-overlay.is-names .win-title { font-size: clamp(2.1rem, 11vw, 3.6rem); }
+  .win-overlay.is-names .win-crest { width: 82vw; margin: 6px auto 10px; gap: 10px; }
+  .win-overlay.is-names .win-crest svg { width: 36px; height: 36px; }
+  .win-overlay.is-names .win-name-banner { width: 100%; padding: 16px; border-radius: 18px; }
+  .win-overlay.is-names .win-name-only { font-size: clamp(1.4rem, 6.8vw, 2.4rem); line-height: 1.15; }
+  .win-overlay.is-names .win-actions { width: 100%; gap: 8px; margin-top: 14px; }
+  .win-overlay.is-names .win-actions .btn { flex: 1 1 46%; min-height: 44px; padding: 10px 12px; font-size: .95rem; }
+
+  .nombres-topbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .nombres-top-actions { width: 100%; }
+  .nombres-top-actions .btn { flex: 1 1 46%; min-height: 42px; padding: 8px 12px; font-size: .9rem; }
+  .nombres-mode-actions { flex-direction: column; align-items: stretch; }
+  .nombres-mode-actions > .btn { width: 100%; min-height: 44px; }
+  .nombres-add-row { flex-direction: column; }
+  .nombres-add-row .btn { width: 100%; min-height: 44px; }
+  .nombres-bulk-actions .btn { flex: 1 1 100%; min-height: 44px; }
+  .nombres-table-wrap { max-height: none; overflow: visible; }
+  .nombres-table thead, .nombres-table .col-pos { display: none; }
+  .nombres-table, .nombres-table tbody { display: block; }
+  .nombres-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); align-items: center; }
+  .nombres-table tr:last-child { border-bottom: 0; }
+  .nombres-table td { display: block; padding: 0; border: 0; }
+  .nombres-table .nombres-cell-name { grid-column: 1 / -1; white-space: normal; word-break: break-word; font-size: .98rem; line-height: 1.25; }
+  .nombres-table .col-status { grid-column: 1; }
+  .nombres-table .col-act { grid-column: 2; justify-self: end; }
+  .nombres-table .col-act .btn { min-height: 36px; padding: 6px 12px; }
+
+  .audit-table-wrap { max-height: none; overflow: visible; }
+  .audit-table thead { display: none; }
+  .audit-table, .audit-table tbody { display: block; }
+  .audit-table tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 12px 0; border-bottom: 1px solid var(--border); align-items: center; }
+  .audit-table tr:last-child { border-bottom: 0; }
+  .audit-table td { display: block; padding: 0; border: 0; }
+  .audit-table .audit-at { grid-column: 1; grid-row: 1; }
+  .audit-table .audit-action { grid-column: 2; grid-row: 1; justify-self: end; }
+  .audit-table .audit-user { grid-column: 1 / -1; font-size: .9rem; }
+  .audit-table .audit-detail { grid-column: 1 / -1; font-size: .88rem; color: var(--muted); word-break: break-word; }
 }
 @media (max-width: 760px) and (min-aspect-ratio: 4001/3000) {
   .xmas-page .winners-rail.is-names { width: 112px; }

@@ -11,6 +11,7 @@ import {
   type NombreItem,
 } from "@/lib/nombres";
 import type { Modo } from "@/lib/cadetes";
+import type { EventoAuditoria } from "@/lib/nombres-store";
 
 type DrawItem = { id: string; nombre: string; at: string };
 type Sheet = { sheet: string; data: unknown[][] };
@@ -21,20 +22,44 @@ const MODO_LABEL: Record<Modo, string> = {
   nombres: "Solo nombres",
 };
 
+const ACCION_LABEL: Record<string, string> = {
+  sortear: "Sorteo",
+  quitar_ganador: "Quitar ganador",
+  reiniciar_ganadores: "Reiniciar ganadores",
+  agregar_nombres: "Agregar nombres",
+  reemplazar_lista: "Reemplazar lista",
+  quitar_nombre: "Quitar nombre",
+  limpiar_lista: "Limpiar lista",
+  cambiar_modo: "Cambiar modo",
+};
+
 const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const fechaVe = (iso: string) =>
+  new Date(iso).toLocaleString("es-VE", {
+    timeZone: "America/Caracas",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
 
 export default function NombresManager({
+  isAdmin,
   initialModo,
   initialNombres,
   initialDraws,
+  initialAuditoria,
   updatedBy,
   updatedAt,
   hasCadetes,
   loadError,
 }: {
+  isAdmin: boolean;
   initialModo: Modo;
   initialNombres: NombreItem[];
   initialDraws: DrawItem[];
+  initialAuditoria: EventoAuditoria[];
   updatedBy: string | null;
   updatedAt: string | null;
   hasCadetes: boolean;
@@ -48,11 +73,11 @@ export default function NombresManager({
   const [error, setError] = useState(loadError);
   const [notice, setNotice] = useState("");
 
-  // Agregar uno / varios
+  // Agregar uno / varios (solo admin)
   const [singleName, setSingleName] = useState("");
   const [bulkText, setBulkText] = useState("");
 
-  // Importador Excel / CSV
+  // Importador Excel / CSV (solo admin)
   const [showImport, setShowImport] = useState(false);
   const [sheets, setSheets] = useState<Sheet[]>([]);
   const [sheet, setSheet] = useState(0);
@@ -97,7 +122,7 @@ export default function NombresManager({
   }, [nombres, wonIds, query, filter]);
 
   async function changeMode(next: Modo) {
-    if (busy || next === modo) return;
+    if (!isAdmin || busy || next === modo) return;
     setBusy(`modo:${next}`);
     setError("");
     setNotice("");
@@ -240,11 +265,7 @@ export default function NombresManager({
   async function clearList() {
     if (busy || !nombres.length) return;
     if (!confirm(`¿Vaciar los ${nombres.length} nombres de la lista? Si la ruleta solo nombres está activa, volverá al modo normal.`)) return;
-    await callNombres(
-      { action: "limpiar" },
-      "clear",
-      () => "Lista vaciada correctamente.",
-    );
+    await callNombres({ action: "limpiar" }, "clear", () => "Lista vaciada correctamente.");
   }
 
   async function resetWinners() {
@@ -259,18 +280,35 @@ export default function NombresManager({
   }
 
   return (
-    <main className="container wide tema">
-      <div className="topbar">
+    <main className="container wide tema nombres-page">
+      <div className="topbar nombres-topbar">
         <div>
           <h1>🏷️ Ruleta solo nombres</h1>
           <p className="sub" style={{ margin: 0 }}>
-            Agrega únicamente nombres. Al activarla, la ruleta y la TV mostrarán solo estos nombres sin foto ni cédula.
+            {isAdmin
+              ? "Agrega únicamente nombres. Al activarla, la ruleta y la TV mostrarán solo estos nombres sin foto ni cédula."
+              : "Consulta la lista, gira la ruleta y gestiona ganadores. Todas tus acciones quedan registradas."}
           </p>
         </div>
-        <div className="topbar-actions">
-          <a className="btn secondary" href="/admin">← Volver al panel</a>
+        <div className="topbar-actions nombres-top-actions">
+          {isAdmin ? (
+            <a className="btn secondary" href="/admin">← Volver al panel</a>
+          ) : (
+            <>
+              <a className="btn" href="/ruleta">🎡 Ir a la ruleta</a>
+              <form method="post" action="/api/logout">
+                <button className="btn secondary">Salir</button>
+              </form>
+            </>
+          )}
         </div>
       </div>
+
+      {!isAdmin && (
+        <div className="card warn-card small">
+          🔒 <strong>Modo operador:</strong> puedes ver la lista, girar la ruleta y quitar o reiniciar ganadores. Solo el administrador puede agregar o eliminar personas de la lista. Todas tus acciones quedan registradas.
+        </div>
+      )}
 
       {error && <p className="error" role="alert" style={{ marginBottom: 14 }}>{error}</p>}
       {notice && <div className="card nombres-notice" role="status">✓ {notice}</div>}
@@ -278,7 +316,7 @@ export default function NombresManager({
       <section className="card nombres-mode-card">
         <div className="nombres-mode-head">
           <div>
-            <div className="nombres-eyebrow">CONTROL DE MODO</div>
+            <div className="nombres-eyebrow">{isAdmin ? "CONTROL DE MODO" : "ESTADO ACTUAL"}</div>
             <h2 className="nombres-mode-title">
               Modo actual: {MODO_LABEL[modo]}
               {modo === "nombres" && <span className="badge on">Activo en ruleta y TV</span>}
@@ -307,43 +345,47 @@ export default function NombresManager({
         </div>
 
         <div className="nombres-mode-actions">
-          <div className="nombres-seg" role="group" aria-label="Modo activo de la ruleta">
-            {(["normal", "cadetes", "nombres"] as Modo[]).map((m) => {
-              const disabled = !!busy || (m === "cadetes" && !hasCadetes) || (m === "nombres" && !nombres.length);
-              const active = modo === m;
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  className={active ? "active" : undefined}
-                  aria-pressed={active}
-                  disabled={disabled}
-                  title={
-                    m === "cadetes" && !hasCadetes
-                      ? "Carga primero la lista de cadetes"
-                      : m === "nombres" && !nombres.length
-                        ? "Agrega al menos un nombre primero"
-                        : `Activar modo ${MODO_LABEL[m]}`
-                  }
-                  onClick={() => void changeMode(m)}
-                >
-                  {busy === `modo:${m}` ? "…" : MODO_LABEL[m]}
-                </button>
-              );
-            })}
-          </div>
+          {isAdmin && (
+            <div className="nombres-seg" role="group" aria-label="Modo activo de la ruleta">
+              {(["normal", "cadetes", "nombres"] as Modo[]).map((m) => {
+                const disabled = !!busy || (m === "cadetes" && !hasCadetes) || (m === "nombres" && !nombres.length);
+                const active = modo === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    className={active ? "active" : undefined}
+                    aria-pressed={active}
+                    disabled={disabled}
+                    title={
+                      m === "cadetes" && !hasCadetes
+                        ? "Carga primero la lista de cadetes"
+                        : m === "nombres" && !nombres.length
+                          ? "Agrega al menos un nombre primero"
+                          : `Activar modo ${MODO_LABEL[m]}`
+                    }
+                    onClick={() => void changeMode(m)}
+                  >
+                    {busy === `modo:${m}` ? "…" : MODO_LABEL[m]}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <a className="btn secondary" href="/ruleta">🎡 Abrir ruleta</a>
           {draws.length > 0 && (
             <>
               <a className="btn secondary" href="/api/admin/nombres/ganadores">⬇️ Ganadores Excel</a>
-              <button
-                type="button"
-                className="btn secondary danger"
-                disabled={!!busy}
-                onClick={() => void resetWinners()}
-              >
-                {busy === "reset" ? "Reiniciando…" : "Reiniciar ganadores"}
-              </button>
+              {(isAdmin || modo === "nombres") && (
+                <button
+                  type="button"
+                  className="btn secondary danger"
+                  disabled={!!busy}
+                  onClick={() => void resetWinners()}
+                >
+                  {busy === "reset" ? "Reiniciando…" : "Reiniciar ganadores"}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -352,136 +394,138 @@ export default function NombresManager({
         </p>
       </section>
 
-      <div className="nombres-grid">
-        <section className="card nombres-panel">
-          <h2>Agregar nombres</h2>
+      <div className={`nombres-grid${isAdmin ? "" : " is-readonly"}`}>
+        {isAdmin && (
+          <section className="card nombres-panel">
+            <h2>Agregar nombres</h2>
 
-          <form className="nombres-add-one" onSubmit={(e) => void addSingle(e)}>
-            <label htmlFor="single-name">Agregar un nombre</label>
-            <div className="nombres-add-row">
-              <input
-                id="single-name"
-                value={singleName}
-                onChange={(e) => setSingleName(e.target.value)}
-                placeholder="Ej. María Fernanda Rodríguez"
-                maxLength={120}
+            <form className="nombres-add-one" onSubmit={(e) => void addSingle(e)}>
+              <label htmlFor="single-name">Agregar un nombre</label>
+              <div className="nombres-add-row">
+                <input
+                  id="single-name"
+                  value={singleName}
+                  onChange={(e) => setSingleName(e.target.value)}
+                  placeholder="Ej. María Fernanda Rodríguez"
+                  maxLength={120}
+                  disabled={!!busy}
+                />
+                <button className="btn" type="submit" disabled={!!busy || singleName.trim().length < 2}>
+                  {busy === "single" ? "…" : "+ Agregar"}
+                </button>
+              </div>
+            </form>
+
+            <div className="nombres-bulk">
+              <label htmlFor="bulk-names">Pegar varios nombres (uno por línea)</label>
+              <textarea
+                id="bulk-names"
+                rows={7}
+                value={bulkText}
+                onChange={(e) => setBulkText(e.target.value)}
+                placeholder={"Carlos Eduardo Méndez\nAna Lucía Gómez\nLuis Alberto Torres"}
                 disabled={!!busy}
               />
-              <button className="btn" type="submit" disabled={!!busy || singleName.trim().length < 2}>
-                {busy === "single" ? "…" : "+ Agregar"}
-              </button>
+              {bulkText.trim() && (
+                <p className="small" style={{ margin: "6px 0 0" }}>
+                  {bulkPreview.nuevos} nuevo{bulkPreview.nuevos === 1 ? "" : "s"}
+                  {bulkPreview.duplicados > 0 ? ` · ${bulkPreview.duplicados} repetido${bulkPreview.duplicados === 1 ? "" : "s"} en el texto` : ""}
+                  {bulkPreview.yaEnLista > 0 ? ` · ${bulkPreview.yaEnLista} ya en la lista` : ""}
+                  {bulkPreview.invalidas > 0 ? ` · ${bulkPreview.invalidas} inválida${bulkPreview.invalidas === 1 ? "" : "s"}` : ""}
+                </p>
+              )}
+              <div className="nombres-bulk-actions">
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={() => setShowImport((v) => !v)}
+                >
+                  {showImport ? "✕ Cerrar importador" : "📂 Importar Excel / CSV"}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!!busy || bulkPreview.items.length === 0}
+                  onClick={() => void addBulk()}
+                >
+                  {busy === "bulk" ? "Agregando…" : "Agregar a la lista"}
+                </button>
+              </div>
             </div>
-          </form>
 
-          <div className="nombres-bulk">
-            <label htmlFor="bulk-names">Pegar varios nombres (uno por línea)</label>
-            <textarea
-              id="bulk-names"
-              rows={7}
-              value={bulkText}
-              onChange={(e) => setBulkText(e.target.value)}
-              placeholder={"Carlos Eduardo Méndez\nAna Lucía Gómez\nLuis Alberto Torres"}
-              disabled={!!busy}
-            />
-            {bulkText.trim() && (
-              <p className="small" style={{ margin: "6px 0 0" }}>
-                {bulkPreview.nuevos} nuevo{bulkPreview.nuevos === 1 ? "" : "s"}
-                {bulkPreview.duplicados > 0 ? ` · ${bulkPreview.duplicados} repetido${bulkPreview.duplicados === 1 ? "" : "s"} en el texto` : ""}
-                {bulkPreview.yaEnLista > 0 ? ` · ${bulkPreview.yaEnLista} ya en la lista` : ""}
-                {bulkPreview.invalidas > 0 ? ` · ${bulkPreview.invalidas} inválida${bulkPreview.invalidas === 1 ? "" : "s"}` : ""}
-              </p>
-            )}
-            <div className="nombres-bulk-actions">
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={() => setShowImport((v) => !v)}
-              >
-                {showImport ? "✕ Cerrar importador" : "📂 Importar Excel / CSV"}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={!!busy || bulkPreview.items.length === 0}
-                onClick={() => void addBulk()}
-              >
-                {busy === "bulk" ? "Agregando…" : "Agregar a la lista"}
-              </button>
-            </div>
-          </div>
-
-          {showImport && (
-            <div className="nombres-import">
-              <label htmlFor="nombres-file">Archivo Excel (.xlsx) o CSV</label>
-              <input
-                id="nombres-file"
-                type="file"
-                accept=".xlsx,.csv"
-                disabled={fileLoading || !!busy}
-                onChange={(e) => void importFile(e.target.files?.[0])}
-              />
-              {fileLoading && <p className="small" role="status">Leyendo archivo…</p>}
-              {rows && fileReview && (
-                <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
-                  {sheets.length > 1 && (
+            {showImport && (
+              <div className="nombres-import">
+                <label htmlFor="nombres-file">Archivo Excel (.xlsx) o CSV</label>
+                <input
+                  id="nombres-file"
+                  type="file"
+                  accept=".xlsx,.csv"
+                  disabled={fileLoading || !!busy}
+                  onChange={(e) => void importFile(e.target.files?.[0])}
+                />
+                {fileLoading && <p className="small" role="status">Leyendo archivo…</p>}
+                {rows && fileReview && (
+                  <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
+                    {sheets.length > 1 && (
+                      <div>
+                        <label htmlFor="nom-sheet">Hoja</label>
+                        <select id="nom-sheet" value={sheet} onChange={(e) => chooseSheet(Number(e.target.value))}>
+                          {sheets.map((s, i) => <option key={i} value={i}>{s.sheet}</option>)}
+                        </select>
+                      </div>
+                    )}
+                    <label style={{ display: "flex", gap: 8, alignItems: "center", margin: 0 }}>
+                      <input type="checkbox" style={{ width: "auto" }} checked={header} onChange={(e) => setHeader(e.target.checked)} />
+                      La primera fila contiene encabezados
+                    </label>
                     <div>
-                      <label htmlFor="nom-sheet">Hoja</label>
-                      <select id="nom-sheet" value={sheet} onChange={(e) => chooseSheet(Number(e.target.value))}>
-                        {sheets.map((s, i) => <option key={i} value={i}>{s.sheet}</option>)}
+                      <label htmlFor="nom-col">Columna de nombre</label>
+                      <select id="nom-col" value={columna} onChange={(e) => setColumna(Number(e.target.value))}>
+                        {Array.from({ length: maxColumns }, (_, i) => (
+                          <option key={i} value={i}>
+                            Columna {i + 1}{header && rows[0] ? ` · ${String(rows[0][i] ?? "")}` : ""}
+                          </option>
+                        ))}
                       </select>
                     </div>
-                  )}
-                  <label style={{ display: "flex", gap: 8, alignItems: "center", margin: 0 }}>
-                    <input type="checkbox" style={{ width: "auto" }} checked={header} onChange={(e) => setHeader(e.target.checked)} />
-                    La primera fila contiene encabezados
-                  </label>
-                  <div>
-                    <label htmlFor="nom-col">Columna de nombre</label>
-                    <select id="nom-col" value={columna} onChange={(e) => setColumna(Number(e.target.value))}>
-                      {Array.from({ length: maxColumns }, (_, i) => (
-                        <option key={i} value={i}>
-                          Columna {i + 1}{header && rows[0] ? ` · ${String(rows[0][i] ?? "")}` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <p className="small" style={{ margin: 0 }}>
-                    <strong>{fileReview.items.length}</strong> nombres válidos · {fileReview.repetidos} repetidos · {fileReview.invalidas.length} inválidos.
-                  </p>
-                  {fileReview.items.length > 0 && (
                     <p className="small" style={{ margin: 0 }}>
-                      Vista previa: {fileReview.items.slice(0, 6).map((i) => i.nombre).join(", ")}
-                      {fileReview.items.length > 6 ? "…" : ""}
+                      <strong>{fileReview.items.length}</strong> nombres válidos · {fileReview.repetidos} repetidos · {fileReview.invalidas.length} inválidos.
                     </p>
-                  )}
-                  <div className="nombres-bulk-actions">
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={!!busy || !fileReview.items.length}
-                      onClick={() => void saveFromFile(false)}
-                    >
-                      Sumar a la lista
-                    </button>
-                    <button
-                      type="button"
-                      className="btn secondary danger"
-                      disabled={!!busy || !fileReview.items.length}
-                      onClick={() => void saveFromFile(true)}
-                    >
-                      Reemplazar lista
-                    </button>
+                    {fileReview.items.length > 0 && (
+                      <p className="small" style={{ margin: 0 }}>
+                        Vista previa: {fileReview.items.slice(0, 6).map((i) => i.nombre).join(", ")}
+                        {fileReview.items.length > 6 ? "…" : ""}
+                      </p>
+                    )}
+                    <div className="nombres-bulk-actions">
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={!!busy || !fileReview.items.length}
+                        onClick={() => void saveFromFile(false)}
+                      >
+                        Sumar a la lista
+                      </button>
+                      <button
+                        type="button"
+                        className="btn secondary danger"
+                        disabled={!!busy || !fileReview.items.length}
+                        onClick={() => void saveFromFile(true)}
+                      >
+                        Reemplazar lista
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
         <section className="card nombres-panel">
           <div className="nombres-list-head">
             <h2>Lista guardada ({nombres.length})</h2>
-            {nombres.length > 0 && (
+            {isAdmin && nombres.length > 0 && (
               <button
                 type="button"
                 className="link nombres-clear"
@@ -523,37 +567,39 @@ export default function NombresManager({
             <table className="list-module-table nombres-table">
               <thead>
                 <tr>
-                  <th style={{ width: 46 }}>#</th>
+                  <th className="col-pos" style={{ width: 46 }}>#</th>
                   <th>Nombre</th>
                   <th>Estado</th>
-                  <th style={{ width: 88 }}></th>
+                  {isAdmin && <th style={{ width: 88 }}></th>}
                 </tr>
               </thead>
               <tbody>
                 {filtered.slice(0, 300).map((item) => (
                   <tr key={item.id}>
-                    <td className="small">{item.pos}</td>
+                    <td className="small col-pos">{item.pos}</td>
                     <td className="nombres-cell-name">{item.nombre}</td>
-                    <td>
+                    <td className="col-status">
                       {item.won
                         ? <span className="badge gold">🏆 Ya ganó</span>
                         : <span className="badge on">En la ruleta</span>}
                     </td>
-                    <td style={{ textAlign: "right" }}>
-                      <button
-                        type="button"
-                        className="btn secondary danger"
-                        disabled={!!busy}
-                        onClick={() => void removeOne(item)}
-                      >
-                        Quitar
-                      </button>
-                    </td>
+                    {isAdmin && (
+                      <td className="col-act" style={{ textAlign: "right" }}>
+                        <button
+                          type="button"
+                          className="btn secondary danger"
+                          disabled={!!busy}
+                          onClick={() => void removeOne(item)}
+                        >
+                          Quitar
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
                 {!filtered.length && (
                   <tr>
-                    <td colSpan={4} className="small">
+                    <td colSpan={isAdmin ? 4 : 3} className="small">
                       {nombres.length ? "No hay nombres que coincidan con la búsqueda." : "Aún no hay nombres agregados."}
                     </td>
                   </tr>
@@ -566,6 +612,60 @@ export default function NombresManager({
           )}
         </section>
       </div>
+
+      {isAdmin && (
+        <section className="card nombres-audit-card">
+          <div className="nombres-list-head" style={{ flexWrap: "wrap" }}>
+            <div>
+              <h2 style={{ margin: 0 }}>📋 Registro de actividad (auditoría)</h2>
+              <p className="small" style={{ margin: "4px 0 0" }}>
+                Historial de sorteos, ganadores eliminados y cambios de lista (últimos {initialAuditoria.length} eventos).
+              </p>
+            </div>
+            {initialAuditoria.length > 0 && (
+              <a className="btn secondary" href="/api/admin/nombres/auditoria">⬇️ Descargar auditoría (Excel)</a>
+            )}
+          </div>
+
+          <div className="table-wrap audit-table-wrap">
+            <table className="list-module-table audit-table">
+              <thead>
+                <tr>
+                  <th>Fecha / hora</th>
+                  <th>Usuario</th>
+                  <th>Acción</th>
+                  <th>Detalle</th>
+                </tr>
+              </thead>
+              <tbody>
+                {initialAuditoria.slice(0, 100).map((ev, i) => (
+                  <tr key={`${ev.at}-${i}`}>
+                    <td className="small nowrap audit-at">{fechaVe(ev.at)}</td>
+                    <td className="audit-user">
+                      <strong>{ev.usuario}</strong>{" "}
+                      <span className={`badge${ev.rol === "admin" ? " on" : " warn"}`}>
+                        {ev.rol === "admin" ? "Admin" : "Operador"}
+                      </span>
+                    </td>
+                    <td className="audit-action">
+                      <span className="badge">{ACCION_LABEL[ev.accion] ?? ev.accion}</span>
+                    </td>
+                    <td className="audit-detail">{ev.detalle}</td>
+                  </tr>
+                ))}
+                {!initialAuditoria.length && (
+                  <tr>
+                    <td colSpan={4} className="small">Todavía no hay actividad registrada.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          {initialAuditoria.length > 100 && (
+            <p className="small" style={{ margin: "8px 0 0" }}>Mostrando los 100 más recientes. Descarga el Excel para ver el historial completo.</p>
+          )}
+        </section>
+      )}
     </main>
   );
 }

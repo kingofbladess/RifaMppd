@@ -1,11 +1,13 @@
 import { seeOther } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase";
-import { hashPassword } from "@/lib/auth";
+import { getSession, hashPassword } from "@/lib/auth";
+import { createNombreUser, isNombreUserId, updateNombreUser } from "@/lib/nombres-users";
 
 export const runtime = "nodejs";
 
-// Crear usuario (form POST desde /admin/usuarios). Protegido por middleware (solo admin).
+// Crear usuario (form POST desde /admin/usuarios). Protegido por middleware y sesión (solo admin).
 export async function POST(req: Request) {
+  if ((await getSession())?.role !== "admin") return new Response("Solo el administrador", { status: 403 });
   const form = await req.formData().catch(() => null); // un POST sin formulario no debe romper con error en la consola
   if (!form) return seeOther("/admin/usuarios?error=Solicitud+inválida");
   const action = String(form.get("action") ?? "create");
@@ -15,7 +17,11 @@ export async function POST(req: Request) {
   if (action === "toggle") {
     const id = String(form.get("id"));
     const active = form.get("active") === "true";
-    await sb.from("app_users").update({ is_active: !active }).eq("id", id);
+    if (isNombreUserId(id)) {
+      await updateNombreUser(id, { is_active: !active });
+    } else {
+      await sb.from("app_users").update({ is_active: !active }).eq("id", id);
+    }
     return back("ok=1");
   }
 
@@ -23,17 +29,33 @@ export async function POST(req: Request) {
     const id = String(form.get("id"));
     const password = String(form.get("password") ?? "");
     if (password.length < 8) return back("error=La+contraseña+debe+tener+al+menos+8+caracteres");
-    await sb.from("app_users").update({ password_hash: hashPassword(password) }).eq("id", id);
+    if (isNombreUserId(id)) {
+      await updateNombreUser(id, { password_hash: hashPassword(password) });
+    } else {
+      await sb.from("app_users").update({ password_hash: hashPassword(password) }).eq("id", id);
+    }
     return back("ok=1");
   }
 
   const username = String(form.get("username") ?? "").trim().toLowerCase();
   const full_name = String(form.get("full_name") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  const role = form.get("role") === "admin" ? "admin" : form.get("role") === "tv" ? "tv" : "operator";
+  const rawRole = String(form.get("role") ?? "");
+  const role = rawRole === "admin" ? "admin" : rawRole === "tv" ? "tv" : rawRole === "nombres" ? "nombres" : "operator";
   if (!/^[a-z0-9._-]{3,32}$/.test(username) || username === "admin") return back("error=Usuario+inválido");
   if (full_name.length < 3) return back("error=Nombre+requerido");
   if (password.length < 8) return back("error=La+contraseña+debe+tener+al+menos+8+caracteres");
+
+  if (role === "nombres") {
+    const { data: existing } = await sb.from("app_users").select("id").eq("username", username).maybeSingle();
+    if (existing) return back("error=Ese+usuario+ya+existe");
+    try {
+      await createNombreUser({ username, full_name, password_hash: hashPassword(password) });
+      return back("ok=1");
+    } catch (e) {
+      return back(`error=${encodeURIComponent(e instanceof Error ? e.message : "No se pudo crear")}`);
+    }
+  }
 
   const { error } = await sb.from("app_users").insert({ username, full_name, role, password_hash: hashPassword(password) });
   if (error) {

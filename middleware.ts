@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE, readSessionToken, homeFor, type Role } from "@/lib/session";
 
-// Admin: todo. Operador: /registro y su API. Pantalla (TV): solo la ruleta y el sorteo.
+// Admin: todo. Operador: /registro y su API. Pantalla (TV): solo la ruleta y el sorteo. Solo nombres: solo su ruleta y su lista.
 const ADMIN_ONLY = ["/admin", "/ruleta", "/api/draw", "/api/admin"];
 const TV_ONLY = ["/ruleta", "/api/draw"];
+const NOMBRES_ALLOWED = ["/ruleta", "/admin/nombres", "/api/draw", "/api/admin/draws", "/api/admin/nombres"];
 const under = (pathname: string, list: string[]) => list.some((p) => pathname === p || pathname.startsWith(p + "/"));
 function allowed(role: Role, pathname: string) {
   if (role === "admin") return true;
   if (role === "tv") return under(pathname, TV_ONLY);
+  if (role === "nombres") return under(pathname, NOMBRES_ALLOWED);
   return !under(pathname, ADMIN_ONLY);
 }
 

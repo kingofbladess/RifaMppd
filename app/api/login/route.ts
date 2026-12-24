@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { adminPassword } from "@/lib/env";
 import { isNetErr } from "@/lib/local-cache";
 import { cachedUser, syncUsers } from "@/lib/user-cache";
+import { findNombreUserByUsername } from "@/lib/nombres-users";
 
 export const runtime = "nodejs";
 
@@ -39,6 +40,11 @@ export async function POST(req: Request) {
       if (data?.is_active && verifyPassword(password, data.password_hash)) {
         user = { uid: data.id, name: data.full_name, role: data.role };
         void syncUsers().catch(() => {}); // deja al día la copia local para entrar sin internet
+      } else if (!data) {
+        const nu = await findNombreUserByUsername(username).catch(() => null);
+        if (nu?.is_active && verifyPassword(password, nu.password_hash)) {
+          user = { uid: nu.id, name: nu.full_name, role: "nombres" };
+        }
       }
     } catch (e) {
       // Sin internet (laptop): se valida contra la copia local de usuarios, con la misma contraseña cifrada.

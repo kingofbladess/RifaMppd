@@ -12,6 +12,37 @@ export const dynamic = "force-dynamic";
 
 async function RuletaPageContent({ espejo }: { espejo: boolean }) {
   const [raffle, modo, session] = await Promise.all([getActiveRaffle(), readModo(), getSession()]);
+  const isNombresRole = session?.role === "nombres";
+  // La TV es un espejo: muestra en vivo lo que se gira desde otra pantalla. Un admin puede verlo con ?espejo=1.
+  const mirror = session?.role === "tv" || espejo;
+
+  // El rol "nombres" nunca ve participantes ni ganadores de las otras ruletas.
+  if (isNombresRole && modo !== "nombres") {
+    return (
+      <div className="xmas-page">
+        <Snow />
+        <div className="garland" aria-hidden="true">
+          {Array.from({ length: 24 }, (_, i) => <i key={i} className={`b${i % 4}`} style={{ animationDelay: `${(i % 4) * .25}s` }} />)}
+        </div>
+        <main className="container wide">
+          <div className="topbar">
+            <div className="xmas-brand">
+              <img className="xmas-logo" src="/escudo.png" alt="Escudo" />
+              <div><h1 className="xmas-title">{raffle?.name ?? "Ruleta"}</h1></div>
+            </div>
+            <div className="topbar-tools">
+              <form method="post" action="/api/logout"><button className="btn secondary xmas-ghost">Salir</button></form>
+            </div>
+          </div>
+          <div className="xmas-card xmas-empty">
+            <p style={{ margin: "0 0 12px" }}>El módulo <strong>Solo nombres</strong> no está activo en este momento.</p>
+            <p className="small" style={{ color: "rgba(255,248,236,.75)", margin: 0 }}>Pide al administrador que lo active desde el panel.</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   // La ruleta se ve igual en los dos modos: pasan todos los inscritos que no han ganado (ver ruletaVisible).
   // Solo cambia quién puede ganar: en modo cadetes, solo un cadete de la lista; en el normal, los de la lista de la rifa.
   // drawIds: todos los sorteos guardados, para que la TV no se recargue sin parar (ver getCadetWheel). La lista de
@@ -24,8 +55,7 @@ async function RuletaPageContent({ espejo }: { espejo: boolean }) {
         ? await getCadetWheel(raffle?.id ?? null)
         : await Promise.all([ruletaVisible(), ganadoresCadetes(raffle?.id ?? null)]).then(([w, otherWinners]) => ({ ...w, otherWinners }));
   const digits = String(raffle?.number_max ?? 9999).length;
-  // La TV es un espejo: muestra en vivo lo que se gira desde otra pantalla. Un admin puede verlo con ?espejo=1.
-  const mirror = session?.role === "tv" || espejo;
+  const canManage = (session?.role === "admin" || (isNombresRole && modo === "nombres")) && !mirror;
   return (
     <div className={`xmas-page${mirror ? " is-mirror" : ""}`}>
       <Snow />
@@ -45,10 +75,15 @@ async function RuletaPageContent({ espejo }: { espejo: boolean }) {
             <PresenterControls />
             {mirror
               ? <form method="post" action="/api/logout"><button className="btn secondary xmas-ghost">Salir</button></form>
-              : <a className="btn secondary xmas-ghost" href="/admin">Panel</a>}
+              : isNombresRole
+                ? <>
+                    <a className="btn secondary xmas-ghost" href="/admin/nombres">📋 Lista</a>
+                    <form method="post" action="/api/logout"><button className="btn secondary xmas-ghost">Salir</button></form>
+                  </>
+                : <a className="btn secondary xmas-ghost" href="/admin">Panel</a>}
           </div>
         </div>
-        <Wheel participants={participants} pastWinners={winners} digits={digits} canManage={session?.role === "admin" && !mirror} mirror={mirror} modo={modo} drawIds={drawIds} otherWinners={otherWinners} />
+        <Wheel participants={participants} pastWinners={winners} digits={digits} canManage={canManage} mirror={mirror} modo={modo} drawIds={drawIds} otherWinners={otherWinners} />
       </main>
       {mirror && <HiddenLogout />}
     </div>

@@ -28,7 +28,7 @@ create table if not exists public.app_users (
 );
 -- Roles: admin (todo), operator (solo registra) y tv (pantalla que solo muestra y gira la ruleta).
 alter table public.app_users drop constraint if exists app_users_role_check;
-alter table public.app_users add constraint app_users_role_check check (role in ('admin','operator','tv'));
+alter table public.app_users add constraint app_users_role_check check (role in ('admin','operator','tv','nombres'));
 
 create table if not exists public.participants (
   id                uuid primary key default gen_random_uuid(),

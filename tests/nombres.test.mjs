@@ -12,6 +12,7 @@ import {
   revisarNombresFilas,
   validarNombres,
 } from "../lib/nombres.ts";
+import { homeFor } from "../lib/session.ts";
 
 test("limpiarNombre y nombreId son deterministas y normalizan acentos/mayúsculas", () => {
   assert.equal(limpiarNombre("  1.   Ana   Velázquez  "), "Ana Velázquez");
@@ -100,4 +101,11 @@ test("elegirNombre selecciona con igual probabilidad y devuelve null en lista va
   assert.equal(elegirNombre([], () => 0), null);
   assert.equal(elegirNombre(pool, () => 0), "A");
   assert.equal(elegirNombre(pool, () => 2), "C");
+});
+
+test("homeFor envía al rol nombres directamente a la ruleta", () => {
+  assert.equal(homeFor("admin"), "/admin");
+  assert.equal(homeFor("tv"), "/ruleta");
+  assert.equal(homeFor("nombres"), "/ruleta");
+  assert.equal(homeFor("operator"), "/registro");
 });

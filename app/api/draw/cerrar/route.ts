@@ -1,13 +1,21 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeWheelState } from "@/lib/wheel-state";
+import { readModo } from "@/lib/cadetes-store";
+import { isSessionUserActive } from "@/lib/nombres-users";
 
 export const runtime = "nodejs";
 
-// El admin cerró el cartel del ganador: la TV espejo lo cierra también.
+// Admin (o rol "nombres" cuando su modo está activo) cerró el cartel del ganador: la TV espejo lo cierra también.
 export async function POST(req: Request) {
   const session = await getSession();
-  if (session?.role !== "admin") return NextResponse.json({ error: "Solo el admin" }, { status: 403 });
+  const isAdmin = session?.role === "admin";
+  const isNombres = session?.role === "nombres";
+  if (!session || (!isAdmin && !isNombres)) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (isNombres) {
+    if (!(await isSessionUserActive(session))) return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
+    if ((await readModo()) !== "nombres") return NextResponse.json({ error: "El módulo Solo nombres no está activo" }, { status: 403 });
+  }
   const body = (await req.json().catch(() => null)) as { participantId?: unknown } | null;
   const id = typeof body?.participantId === "string" ? body.participantId : "";
   if (!id) return NextResponse.json({ error: "Falta el ganador" }, { status: 400 });

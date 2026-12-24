@@ -1,11 +1,20 @@
 import { supabaseAdmin } from "@/lib/supabase";
+import { readNombreUsers } from "@/lib/nombres-users";
 
 export const dynamic = "force-dynamic";
 
 export default async function UsuariosPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const { error, ok } = await searchParams;
-  const { data: users } = await supabaseAdmin().from("app_users")
-    .select("id, username, full_name, role, is_active, created_at").order("created_at");
+  const [{ data: users }, nombreUsers] = await Promise.all([
+    supabaseAdmin().from("app_users").select("id, username, full_name, role, is_active, created_at").order("created_at"),
+    readNombreUsers().catch(() => []),
+  ]);
+  const allUsers = [
+    ...(users ?? []),
+    ...nombreUsers.map(({ id, username, full_name, role, is_active, created_at }) => ({
+      id, username, full_name, role, is_active, created_at,
+    })),
+  ].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
   return (
     <main className="container wide tema">
@@ -24,7 +33,12 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
           <div><label>Usuario</label><input name="username" required pattern="[a-z0-9._\-]{3,32}" placeholder="ej. maria.p" autoCapitalize="none" /></div>
           <div><label>Contraseña</label><input name="password" type="text" required minLength={8} /></div>
           <div><label>Rol</label>
-            <select name="role" defaultValue="operator"><option value="operator">Operador (solo registra)</option><option value="tv">Pantalla (TV): solo la ruleta</option><option value="admin">Administrador</option></select>
+            <select name="role" defaultValue="operator">
+              <option value="operator">Operador (solo registra)</option>
+              <option value="tv">Pantalla (TV): solo la ruleta</option>
+              <option value="nombres">Solo nombres (ruleta + control)</option>
+              <option value="admin">Administrador</option>
+            </select>
           </div>
         </div>
         {error && <p className="error">{error}</p>}
@@ -36,11 +50,11 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
         <table className="users-table">
           <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Nueva contraseña</th><th></th></tr></thead>
           <tbody>
-            {(users ?? []).map((u) => (
+            {allUsers.map((u) => (
               <tr key={u.id}>
                 <td>{u.full_name}</td>
                 <td><code>{u.username}</code></td>
-                <td>{u.role === "admin" ? "Administrador" : u.role === "tv" ? "Pantalla (TV)" : "Operador"}</td>
+                <td>{u.role === "admin" ? "Administrador" : u.role === "tv" ? "Pantalla (TV)" : u.role === "nombres" ? "Solo nombres (ruleta + control)" : "Operador"}</td>
                 <td><span className={`badge ${u.is_active ? "on" : ""}`}>{u.is_active ? "Activo" : "Inactivo"}</span></td>
                 <td>
                   <form method="post" action="/api/admin/users" style={{ display: "flex", gap: 6 }}>
@@ -58,11 +72,12 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
                 </td>
               </tr>
             ))}
-            {!users?.length && <tr><td colSpan={6} className="small">Aún no hay usuarios. Crea el primero arriba.</td></tr>}
+            {!allUsers.length && <tr><td colSpan={6} className="small">Aún no hay usuarios. Crea el primero arriba.</td></tr>}
           </tbody>
         </table>
       </div>
       <p className="small">La cuenta <code>admin</code> (contraseña en la variable ADMIN_PASSWORD) siempre puede entrar.</p>
+      <p className="small">Los usuarios <strong>Solo nombres (ruleta + control)</strong> únicamente pueden abrir la ruleta de Solo nombres, girarla y quitar o reiniciar ganadores. No pueden agregar ni borrar personas de la lista ni entrar a otros módulos. Todas sus acciones quedan registradas en <strong>Solo nombres → Registro de actividad</strong>.</p>
     </main>
   );
 }

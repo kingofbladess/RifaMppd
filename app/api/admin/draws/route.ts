@@ -5,13 +5,18 @@ import { writeWheelState } from "@/lib/wheel-state";
 import { readModo, removeCadetDraws } from "@/lib/cadetes-store";
 import { cedulaDeId } from "@/lib/cadetes";
 import { esNombreId } from "@/lib/nombres";
-import { removeNombreDraws } from "@/lib/nombres-store";
+import { logNombreAuditoria, readNombreDraws, removeNombreDraws } from "@/lib/nombres-store";
+import { getSession } from "@/lib/auth";
+import { isSessionUserActive } from "@/lib/nombres-users";
 
 export const runtime = "nodejs";
 
-// Solo admin (middleware protege /api/admin). Quitar un ganador lo devuelve a la ruleta;
-// sin participantId se borran todos los ganadores de la rifa activa (para reiniciar pruebas).
+// Admin puede quitar ganadores de cualquier ruleta; el rol "nombres" solo puede quitar ganadores de Solo nombres cuando ese modo está activo.
 export async function DELETE(req: Request) {
+  const session = await getSession();
+  if (!session || (session.role !== "admin" && session.role !== "nombres")) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  }
   const body = (await req.json().catch(() => null)) as { participantId?: unknown; all?: unknown; modo?: unknown } | null;
   // Ganadores de la ruleta de cadetes (id "cad-<cédula>", o "todos" con el modo cadetes activo).
   const cedula = typeof body?.participantId === "string" ? cedulaDeId(body.participantId) : null;
@@ -25,9 +30,28 @@ export async function DELETE(req: Request) {
   if (typeof body?.modo === "string" && body.modo !== modo)
     return NextResponse.json({ error: "La lista de la ruleta cambió. Recarga la página." }, { status: 409 });
   const esNombre = typeof body?.participantId === "string" && esNombreId(body.participantId);
+  if (session.role === "nombres") {
+    if (!(await isSessionUserActive(session))) {
+      return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
+    }
+    if (modo !== "nombres" || (!esNombre && body?.all !== true)) {
+      return NextResponse.json({ error: "Tu usuario solo puede gestionar ganadores del módulo Solo nombres." }, { status: 403 });
+    }
+  }
   if (esNombre || (body?.all === true && modo === "nombres")) {
     try {
-      await removeNombreDraws(esNombre ? (body!.participantId as string) : null);
+      const targetId = esNombre ? (body!.participantId as string) : null;
+      const current = await readNombreDraws();
+      const target = targetId ? current.find((d) => d.id === targetId) : null;
+      await removeNombreDraws(targetId);
+      await logNombreAuditoria({
+        usuario: session.name,
+        rol: session.role === "nombres" ? "nombres" : "admin",
+        accion: targetId ? "quitar_ganador" : "reiniciar_ganadores",
+        detalle: targetId
+          ? `Quitó ganador: ${target?.nombre ?? targetId}`
+          : `Reinició todos los ganadores (${current.length})`,
+      });
     } catch (e) {
       return NextResponse.json({ error: (e as Error).message }, { status: 500 });
     }

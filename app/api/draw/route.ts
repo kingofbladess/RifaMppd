@@ -9,21 +9,27 @@ import { eligibleRafflePool } from "@/lib/raffle-eligibility";
 import { elegirGanador } from "@/lib/grados";
 import { readModo, cadetesRegistrados, readCadetDraws, addCadetDraw, excluidosRuletaNormal } from "@/lib/cadetes-store";
 import { cadeteId, elegirCadete } from "@/lib/cadetes";
-import { readNombres, readNombreDraws, addNombreDraw } from "@/lib/nombres-store";
+import { readNombres, readNombreDraws, addNombreDraw, logNombreAuditoria } from "@/lib/nombres-store";
 import { elegirNombre } from "@/lib/nombres";
+import { isSessionUserActive } from "@/lib/nombres-users";
+import type { Session } from "@/lib/session";
 
 export const runtime = "nodejs";
 
 // Lista de sorteos en orden: la pantalla espejo (TV) la consulta seguido para repetir cada giro.
 export async function GET() {
+  const session = await getSession();
   // Si Supabase falla un instante se responde error (no una lista vacía): la TV lo tomaba como "quitaron todos
   // los ganadores" y se recargaba en pleno evento. Con error, la TV solo reintenta en el siguiente ciclo.
   let raffle, modo;
   try {
-    // modo: "normal" o "cadetes". Si el admin lo cambia, la TV se recarga para mostrar la otra ruleta.
+    // modo: "normal", "cadetes" o "nombres". Si el admin lo cambia, la TV se recarga para mostrar la otra ruleta.
     [raffle, modo] = await Promise.all([getActiveRaffle(), readModo()]);
   } catch (e) {
     return NextResponse.json({ error: (e as { message?: string })?.message ?? "Error" }, { status: 503 });
+  }
+  if (session?.role === "nombres" && modo !== "nombres") {
+    return NextResponse.json({ modo, draws: [], closed: null }, { headers: { "Cache-Control": "no-store" } });
   }
   if (modo === "nombres") {
     try {
@@ -64,28 +70,39 @@ export async function GET() {
 // Regla por grado (lib/grados.ts): civiles igual que antes; militares con menos probabilidad a más antigüedad.
 // La ruleta del navegador solo anima hasta el resultado.
 export async function POST(req: Request) {
-  // Solo el admin sortea: la TV es un espejo y nunca gira por su cuenta.
-  if ((await getSession())?.role !== "admin") return NextResponse.json({ error: "Solo el admin puede girar la ruleta" }, { status: 403 });
+  // Admin sortea en cualquier modo; el rol "nombres" solo puede sortear cuando el modo "nombres" está activo.
+  const session = await getSession();
+  const isAdmin = session?.role === "admin";
+  const isNombres = session?.role === "nombres";
+  if (!session || (!isAdmin && !isNombres)) {
+    return NextResponse.json({ error: "No tienes permiso para girar la ruleta" }, { status: 403 });
+  }
+  if (isNombres && !(await isSessionUserActive(session))) {
+    return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
+  }
   // Siempre responde JSON (nunca una página de error), para que la ruleta sepa qué pasó y no se quede pegada.
   try {
-    return await drawWinner(req);
+    return await drawWinner(req, session);
   } catch (e) {
     console.error("draw", e);
     return NextResponse.json({ error: (e as { message?: string })?.message ?? "Error al sortear" }, { status: 500 });
   }
 }
 
-async function drawWinner(req: Request) {
+async function drawWinner(req: Request, session: Session) {
   // La pantalla manda quiénes tiene en su ruleta: así nunca sale alguien inscrito después de abrirla
   // (no estaría dibujado y el sorteo quedaría guardado sin verse).
   const body = (await req.json().catch(() => null)) as { ids?: unknown; modo?: unknown } | null;
   const onScreen = Array.isArray(body?.ids) ? new Set(body.ids.map(String)) : null;
   const modo = await readModo();
+  if (session.role === "nombres" && modo !== "nombres") {
+    return NextResponse.json({ error: "El módulo Solo nombres no está activo en este momento." }, { status: 403 });
+  }
   // La pantalla se abrió con la otra ruleta (cambiaron el modo en el panel): debe recargarse antes de girar.
   // Los mensajes de la ruleta nunca dicen "cadetes": se ven en pantalla y el público no debe notar el cambio.
   if (typeof body?.modo === "string" && body.modo !== modo)
     return NextResponse.json({ error: "La lista de la ruleta cambió. Recarga la página." }, { status: 409 });
-  if (modo === "nombres") return drawNombre(onScreen);
+  if (modo === "nombres") return drawNombre(onScreen, session);
   if (modo === "cadetes") return drawCadet(onScreen);
   const raffle = await getActiveRaffle();
   if (!raffle) return NextResponse.json({ error: "No hay rifa activa" }, { status: 409 });
@@ -157,7 +174,7 @@ async function drawCadet(onScreen: Set<string> | null) {
 }
 
 // Ruleta solo nombres: misma probabilidad para todos los nombres disponibles (sin fotos, cédula ni grado).
-async function drawNombre(onScreen: Set<string> | null) {
+async function drawNombre(onScreen: Set<string> | null, session: Session) {
   const [lista, draws] = await Promise.all([readNombres(), readNombreDraws()]);
   const nombres = lista?.nombres ?? [];
   if (!nombres.length) return NextResponse.json({ error: "Carga primero la lista de nombres en el panel del administrador." }, { status: 409 });
@@ -168,5 +185,11 @@ async function drawNombre(onScreen: Set<string> | null) {
   if (!pool.length) return NextResponse.json({ error: "Los participantes disponibles no están en esta pantalla. Recarga la ruleta." }, { status: 409 });
   const winner = elegirNombre(pool, randomInt)!;
   const saved = await addNombreDraw(winner);
+  await logNombreAuditoria({
+    usuario: session.name,
+    rol: session.role === "nombres" ? "nombres" : "admin",
+    accion: "sortear",
+    detalle: `Salió ganador: ${winner.nombre}`,
+  });
   return NextResponse.json({ participantId: saved.id, at: saved.at });
 }

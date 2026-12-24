@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { readNombreDraws } from "@/lib/nombres-store";
+import { isSessionUserActive } from "@/lib/nombres-users";
 import { horaVe } from "@/lib/ganadores";
 
 export const dynamic = "force-dynamic";
 
 // CSV para Excel (separador ";" y BOM UTF-8 para abrir tildes y eñes correctamente).
 export async function GET() {
-  if ((await getSession())?.role !== "admin") return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const session = await getSession();
+  const allowed = session?.role === "admin" || (session?.role === "nombres" && (await isSessionUserActive(session)));
+  if (!allowed) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const draws = await readNombreDraws();
   const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const rows = [
