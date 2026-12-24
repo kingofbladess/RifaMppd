@@ -394,17 +394,24 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       // En celular vertical los ganadores son una fila entre la ruleta y el recuadro (le quitan alto, no ancho);
       // en PC/TV son una columna a la izquierda.
       const railW = !stacked && rail.offsetWidth ? rail.offsetWidth + 24 : 0;
-      const railH = stacked && rail.offsetHeight ? rail.offsetHeight + 8 : 0;
-      const availH = stacked ? stage.clientHeight - card.offsetHeight - railH - 8 : stage.clientHeight;
+      const railH = stacked && rail.offsetHeight ? rail.offsetHeight : 0;
+      const gaps = railH > 0 ? 16 : 8;
+      const availH = stacked ? stage.clientHeight - card.offsetHeight - railH - gaps - 12 : stage.clientHeight;
       const availW = stage.clientWidth - railW - (stacked ? 0 : card.offsetWidth + 24);
-      const size = Math.max(200, Math.floor(Math.min(availW, availH / (1 + POINTER))));
+      const size = Math.max(160, Math.floor(Math.min(availW, availH / (1 + POINTER))));
       box.style.width = `${size}px`;
       stage.style.setProperty("--wheel", `${size}px`);
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(stage); ro.observe(card); ro.observe(rail);
-    return () => ro.disconnect();
+    window.addEventListener("resize", fit);
+    window.visualViewport?.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+      window.visualViewport?.removeEventListener("resize", fit);
+    };
   }, [n]);
 
   // El carrusel de ganadores solo se activa cuando la lista no cabe en su columna.
