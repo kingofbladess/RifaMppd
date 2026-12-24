@@ -947,3 +947,22 @@ html[data-presenter] .photo-prep-alt, .is-mirror .photo-prep-alt { display: inli
   .xmas-page .winners-rail.is-names .float { grid-template-columns: auto 1fr; padding: 5px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .names-emblem { animation: none; } }
+
+/* ---------- Respuesta táctil y feedback instantáneo global ---------- */
+button, a, input, select, summary { touch-action: manipulation; }
+.btn, .chip-btn, .nombres-seg button { transition-duration: .1s; }
+.btn:active:not(:disabled), .chip-btn:active:not(:disabled), .nombres-seg button:active:not(:disabled) { transform: scale(.96); }
+
+.nav-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 9999; pointer-events: none; overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.nav-progress::before { content: ""; display: block; height: 100%; width: 42%;
+  background: linear-gradient(90deg, var(--accent), #60a5fa, var(--accent-2));
+  box-shadow: 0 0 10px var(--accent);
+  animation: navSlide .95s ease-in-out infinite; }
+@keyframes navSlide { 0% { transform: translateX(-110%); } 100% { transform: translateX(350%); } }
+
+.btn.is-busy { opacity: .82; pointer-events: none; }
+.btn.is-busy::before { content: ""; display: inline-block; width: 13px; height: 13px; border: 2px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: spin .65s linear infinite; flex: none; }
+
+.xmas-wheel.is-preparing::after { opacity: .85; animation: cardGlow .45s ease-in-out infinite alternate; }

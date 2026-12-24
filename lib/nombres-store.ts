@@ -44,20 +44,24 @@ export async function readNombreDraws(): Promise<GanadorNombre[]> {
   return (await readStorageJson<GanadoresFile>(GANADORES))?.draws ?? [];
 }
 
-// Solo el admin sortea (una pantalla a la vez): leer, agregar y guardar basta.
-export async function addNombreDraw(item: NombreItem): Promise<GanadorNombre> {
-  const cur = await readNombreDraws();
-  const existing = cur.find((d) => d.id === item.id);
-  if (existing) return existing;
+// Solo el admin sortea (una pantalla a la vez): aceptar la lista ya leída ahorra un viaje extra a Supabase.
+export async function addNombreDraw(item: NombreItem, existing?: GanadorNombre[]): Promise<GanadorNombre> {
+  const cur = existing ?? (await readNombreDraws());
+  const already = cur.find((d) => d.id === item.id);
+  if (already) return already;
   const entry: GanadorNombre = { id: item.id, nombre: item.nombre, at: new Date().toISOString() };
   await writeStorageJson(GANADORES, { draws: [...cur, entry] } satisfies GanadoresFile);
   return entry;
 }
 
-// Sin id: borra todos los ganadores del módulo "Solo nombres".
-export async function removeNombreDraws(id: string | null): Promise<void> {
-  const cur = await readNombreDraws();
-  await writeStorageJson(GANADORES, { draws: id ? cur.filter((d) => d.id !== id) : [] } satisfies GanadoresFile);
+// Sin id: borra todos los ganadores del módulo "Solo nombres" (sin lectura previa).
+export async function removeNombreDraws(id: string | null, existing?: GanadorNombre[]): Promise<void> {
+  if (id === null) {
+    await writeStorageJson(GANADORES, { draws: [] } satisfies GanadoresFile);
+    return;
+  }
+  const cur = existing ?? (await readNombreDraws());
+  await writeStorageJson(GANADORES, { draws: cur.filter((d) => d.id !== id) } satisfies GanadoresFile);
 }
 
 // Registro de actividad del módulo "Solo nombres" (los más recientes primero).

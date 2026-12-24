@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getActiveRaffle } from "@/lib/participants";
 import { writeWheelState } from "@/lib/wheel-state";
@@ -13,49 +13,54 @@ export const runtime = "nodejs";
 
 // Admin puede quitar ganadores de cualquier ruleta; el rol "nombres" solo puede quitar ganadores de Solo nombres cuando ese modo está activo.
 export async function DELETE(req: Request) {
-  const session = await getSession();
-  if (!session || (session.role !== "admin" && session.role !== "nombres")) {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
-  const body = (await req.json().catch(() => null)) as { participantId?: unknown; all?: unknown; modo?: unknown } | null;
-  // Ganadores de la ruleta de cadetes (id "cad-<cédula>", o "todos" con el modo cadetes activo).
-  const cedula = typeof body?.participantId === "string" ? cedulaDeId(body.participantId) : null;
-  let modo;
+  let session, body, modo;
   try {
-    modo = await readModo();
+    [session, body, modo] = await Promise.all([
+      getSession(),
+      req.json().catch(() => null) as Promise<{ participantId?: unknown; all?: unknown; modo?: unknown } | null>,
+      readModo(),
+    ]);
   } catch (e) {
     // Sin saber el modo no se borra nada: "quitar todos" podría borrar los ganadores de la otra ruleta.
     return NextResponse.json({ error: (e as Error).message }, { status: 503 });
   }
+  if (!session || (session.role !== "admin" && session.role !== "nombres")) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  }
+  // Ganadores de la ruleta de cadetes (id "cad-<cédula>", o "todos" con el modo cadetes activo).
+  const cedula = typeof body?.participantId === "string" ? cedulaDeId(body.participantId) : null;
   if (typeof body?.modo === "string" && body.modo !== modo)
     return NextResponse.json({ error: "La lista de la ruleta cambió. Recarga la página." }, { status: 409 });
   const esNombre = typeof body?.participantId === "string" && esNombreId(body.participantId);
-  if (session.role === "nombres") {
-    if (!(await isSessionUserActive(session))) {
-      return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
-    }
-    if (modo !== "nombres" || (!esNombre && body?.all !== true)) {
-      return NextResponse.json({ error: "Tu usuario solo puede gestionar ganadores del módulo Solo nombres." }, { status: 403 });
-    }
+  if (session.role === "nombres" && (modo !== "nombres" || (!esNombre && body?.all !== true))) {
+    return NextResponse.json({ error: "Tu usuario solo puede gestionar ganadores del módulo Solo nombres." }, { status: 403 });
   }
   if (esNombre || (body?.all === true && modo === "nombres")) {
     try {
       const targetId = esNombre ? (body!.participantId as string) : null;
-      const current = await readNombreDraws();
+      const [current, active] = await Promise.all([
+        readNombreDraws(),
+        session.role === "nombres" ? isSessionUserActive(session) : Promise.resolve(true),
+      ]);
+      if (!active) return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
       const target = targetId ? current.find((d) => d.id === targetId) : null;
-      await removeNombreDraws(targetId);
-      await logNombreAuditoria({
-        usuario: session.name,
-        rol: session.role === "nombres" ? "nombres" : "admin",
-        accion: targetId ? "quitar_ganador" : "reiniciar_ganadores",
-        detalle: targetId
-          ? `Quitó ganador: ${target?.nombre ?? targetId}`
-          : `Reinició todos los ganadores (${current.length})`,
-      });
+      await Promise.all([
+        removeNombreDraws(targetId, current),
+        writeWheelState({ closed: null, at: new Date().toISOString() }).catch(() => {}),
+      ]);
+      after(() =>
+        logNombreAuditoria({
+          usuario: session.name,
+          rol: session.role === "nombres" ? "nombres" : "admin",
+          accion: targetId ? "quitar_ganador" : "reiniciar_ganadores",
+          detalle: targetId
+            ? `Quitó ganador: ${target?.nombre ?? targetId}`
+            : `Reinició todos los ganadores (${current.length})`,
+        }),
+      );
     } catch (e) {
       return NextResponse.json({ error: (e as Error).message }, { status: 500 });
     }
-    await writeWheelState({ closed: null, at: new Date().toISOString() }).catch(() => {});
     return NextResponse.json({ ok: true });
   }
   if (cedula || (body?.all === true && modo === "cadetes")) {

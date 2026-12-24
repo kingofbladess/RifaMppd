@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { seeOther } from "@/lib/redirect";
 import { readCadetes, writeModo } from "@/lib/cadetes-store";
@@ -40,14 +40,18 @@ export async function POST(req: Request) {
       return fail("Agrega al menos un nombre antes de activar esta ruleta.");
     }
 
-    await writeModo(modo, session.name);
-    await writeWheelState({ closed: null, at: new Date().toISOString() }).catch(() => {});
-    await logNombreAuditoria({
-      usuario: session.name,
-      rol: "admin",
-      accion: "cambiar_modo",
-      detalle: `Cambió modo a: ${modo}`,
-    });
+    await Promise.all([
+      writeModo(modo, session.name),
+      writeWheelState({ closed: null, at: new Date().toISOString() }).catch(() => {}),
+    ]);
+    after(() =>
+      logNombreAuditoria({
+        usuario: session.name,
+        rol: "admin",
+        accion: "cambiar_modo",
+        detalle: `Cambió modo a: ${modo}`,
+      }),
+    );
 
     return wantsJson ? NextResponse.json({ ok: true, modo }) : seeOther(`/admin/nombres?ok=${modo}`);
   } catch (e) {

@@ -13,8 +13,9 @@ export async function POST(req: Request) {
   const isNombres = session?.role === "nombres";
   if (!session || (!isAdmin && !isNombres)) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   if (isNombres) {
-    if (!(await isSessionUserActive(session))) return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
-    if ((await readModo()) !== "nombres") return NextResponse.json({ error: "El módulo Solo nombres no está activo" }, { status: 403 });
+    const [active, modo] = await Promise.all([isSessionUserActive(session), readModo()]);
+    if (!active) return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
+    if (modo !== "nombres") return NextResponse.json({ error: "El módulo Solo nombres no está activo" }, { status: 403 });
   }
   const body = (await req.json().catch(() => null)) as { participantId?: unknown } | null;
   const id = typeof body?.participantId === "string" ? body.participantId : "";

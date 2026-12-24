@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import PwaInstall from "@/components/PwaInstall";
+import TapFeedback from "@/components/TapFeedback";
 
 export const metadata: Metadata = {
   title: "Rifa",
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="es">
       <body>
         {children}
+        <TapFeedback />
         <PwaInstall />
       </body>
     </html>

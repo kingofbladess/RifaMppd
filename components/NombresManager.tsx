@@ -366,7 +366,7 @@ export default function NombresManager({
                     }
                     onClick={() => void changeMode(m)}
                   >
-                    {busy === `modo:${m}` ? "…" : MODO_LABEL[m]}
+                    {busy === `modo:${m}` ? <span className="spinner" /> : MODO_LABEL[m]}
                   </button>
                 );
               })}
@@ -384,7 +384,7 @@ export default function NombresManager({
                   disabled={!!busy}
                   onClick={() => void resetWinners()}
                 >
-                  {busy === "reset" ? "Reiniciando…" : "Reiniciar ganadores"}
+                  {busy === "reset" ? <><span className="spinner" /> Reiniciando…</> : "Reiniciar ganadores"}
                 </button>
               )}
             </>
@@ -412,7 +412,7 @@ export default function NombresManager({
                   disabled={!!busy}
                 />
                 <button className="btn" type="submit" disabled={!!busy || singleName.trim().length < 2}>
-                  {busy === "single" ? "…" : "+ Agregar"}
+                  {busy === "single" ? <span className="spinner" /> : "+ Agregar"}
                 </button>
               </div>
             </form>
@@ -449,7 +449,7 @@ export default function NombresManager({
                   disabled={!!busy || bulkPreview.items.length === 0}
                   onClick={() => void addBulk()}
                 >
-                  {busy === "bulk" ? "Agregando…" : "Agregar a la lista"}
+                  {busy === "bulk" ? <><span className="spinner" /> Agregando…</> : "Agregar a la lista"}
                 </button>
               </div>
             </div>
@@ -505,7 +505,7 @@ export default function NombresManager({
                         disabled={!!busy || !fileReview.items.length}
                         onClick={() => void saveFromFile(false)}
                       >
-                        Sumar a la lista
+                        {busy === "file-add" ? <><span className="spinner" /> Sumando…</> : "Sumar a la lista"}
                       </button>
                       <button
                         type="button"
@@ -513,7 +513,7 @@ export default function NombresManager({
                         disabled={!!busy || !fileReview.items.length}
                         onClick={() => void saveFromFile(true)}
                       >
-                        Reemplazar lista
+                        {busy === "file-replace" ? <><span className="spinner" /> Reemplazando…</> : "Reemplazar lista"}
                       </button>
                     </div>
                   </div>
@@ -533,7 +533,7 @@ export default function NombresManager({
                 disabled={!!busy}
                 onClick={() => void clearList()}
               >
-                Limpiar lista
+                {busy === "clear" ? <><span className="spinner" /> Limpiando…</> : "Limpiar lista"}
               </button>
             )}
           </div>
@@ -592,7 +592,7 @@ export default function NombresManager({
                           disabled={!!busy}
                           onClick={() => void removeOne(item)}
                         >
-                          Quitar
+                          {busy === `del:${item.id}` ? <span className="spinner" /> : "Quitar"}
                         </button>
                       </td>
                     )}

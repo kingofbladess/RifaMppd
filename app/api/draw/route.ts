@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { randomInt } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getActiveRaffle, fetchAll } from "@/lib/participants";
@@ -70,34 +70,34 @@ export async function GET() {
 // Regla por grado (lib/grados.ts): civiles igual que antes; militares con menos probabilidad a más antigüedad.
 // La ruleta del navegador solo anima hasta el resultado.
 export async function POST(req: Request) {
-  // Admin sortea en cualquier modo; el rol "nombres" solo puede sortear cuando el modo "nombres" está activo.
-  const session = await getSession();
+  // Lecturas iniciales en paralelo para responder lo más rápido posible.
+  const [session, body, modo] = await Promise.all([
+    getSession(),
+    req.json().catch(() => null) as Promise<{ ids?: unknown; modo?: unknown } | null>,
+    readModo().catch(() => null),
+  ]);
   const isAdmin = session?.role === "admin";
   const isNombres = session?.role === "nombres";
   if (!session || (!isAdmin && !isNombres)) {
     return NextResponse.json({ error: "No tienes permiso para girar la ruleta" }, { status: 403 });
   }
-  if (isNombres && !(await isSessionUserActive(session))) {
-    return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
+  if (!modo) return NextResponse.json({ error: "No se pudo leer el estado de la ruleta" }, { status: 503 });
+  if (isNombres && modo !== "nombres") {
+    return NextResponse.json({ error: "El módulo Solo nombres no está activo en este momento." }, { status: 403 });
   }
   // Siempre responde JSON (nunca una página de error), para que la ruleta sepa qué pasó y no se quede pegada.
   try {
-    return await drawWinner(req, session);
+    return await drawWinner(body, modo, session);
   } catch (e) {
     console.error("draw", e);
     return NextResponse.json({ error: (e as { message?: string })?.message ?? "Error al sortear" }, { status: 500 });
   }
 }
 
-async function drawWinner(req: Request, session: Session) {
+async function drawWinner(body: { ids?: unknown; modo?: unknown } | null, modo: "normal" | "cadetes" | "nombres", session: Session) {
   // La pantalla manda quiénes tiene en su ruleta: así nunca sale alguien inscrito después de abrirla
   // (no estaría dibujado y el sorteo quedaría guardado sin verse).
-  const body = (await req.json().catch(() => null)) as { ids?: unknown; modo?: unknown } | null;
   const onScreen = Array.isArray(body?.ids) ? new Set(body.ids.map(String)) : null;
-  const modo = await readModo();
-  if (session.role === "nombres" && modo !== "nombres") {
-    return NextResponse.json({ error: "El módulo Solo nombres no está activo en este momento." }, { status: 403 });
-  }
   // La pantalla se abrió con la otra ruleta (cambiaron el modo en el panel): debe recargarse antes de girar.
   // Los mensajes de la ruleta nunca dicen "cadetes": se ven en pantalla y el público no debe notar el cambio.
   if (typeof body?.modo === "string" && body.modo !== modo)
@@ -175,7 +175,12 @@ async function drawCadet(onScreen: Set<string> | null) {
 
 // Ruleta solo nombres: misma probabilidad para todos los nombres disponibles (sin fotos, cédula ni grado).
 async function drawNombre(onScreen: Set<string> | null, session: Session) {
-  const [lista, draws] = await Promise.all([readNombres(), readNombreDraws()]);
+  const [lista, draws, active] = await Promise.all([
+    readNombres(),
+    readNombreDraws(),
+    session.role === "nombres" ? isSessionUserActive(session) : Promise.resolve(true),
+  ]);
+  if (!active) return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
   const nombres = lista?.nombres ?? [];
   if (!nombres.length) return NextResponse.json({ error: "Carga primero la lista de nombres en el panel del administrador." }, { status: 409 });
   const won = new Set(draws.map((d) => d.id));
@@ -184,12 +189,14 @@ async function drawNombre(onScreen: Set<string> | null, session: Session) {
   const pool = available.filter((item) => !onScreen || onScreen.has(item.id));
   if (!pool.length) return NextResponse.json({ error: "Los participantes disponibles no están en esta pantalla. Recarga la ruleta." }, { status: 409 });
   const winner = elegirNombre(pool, randomInt)!;
-  const saved = await addNombreDraw(winner);
-  await logNombreAuditoria({
-    usuario: session.name,
-    rol: session.role === "nombres" ? "nombres" : "admin",
-    accion: "sortear",
-    detalle: `Salió ganador: ${winner.nombre}`,
-  });
+  const saved = await addNombreDraw(winner, draws);
+  after(() =>
+    logNombreAuditoria({
+      usuario: session.name,
+      rol: session.role === "nombres" ? "nombres" : "admin",
+      accion: "sortear",
+      detalle: `Salió ganador: ${winner.nombre}`,
+    }),
+  );
   return NextResponse.json({ participantId: saved.id, at: saved.at });
 }

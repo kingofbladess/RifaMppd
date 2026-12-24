@@ -139,6 +139,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
   const [preload, setPreload] = useState<PreloadStatus | null>(null);
   const [preloadShown, setPreloadShown] = useState(true);
   const [spinning, setSpinning] = useState(false);
+  const [fetching, setFetching] = useState(false);
   const [current, setCurrent] = useState<WheelParticipant | null>(null);
   const [winner, setWinner] = useState<WheelParticipant | null>(null);
   const [showWin, setShowWin] = useState(false);
@@ -505,6 +506,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
     setWinner(null);
     setShowWin(false);
     setSpinning(true);
+    setFetching(!mirrored);
     highlight.current = -1;
     try {
       let winnerId = mirrored;
@@ -532,6 +534,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
           if (!winnerId) throw new Error(res ? `${json.error ?? "No se pudo sortear"}. Vuelve a girar.` : "Sin conexión con el servidor. Revisa el internet y vuelve a girar.");
         }
       }
+      setFetching(false);
       const idx = participants.findIndex((p) => p.id === winnerId);
       if (idx < 0) throw new Error("El ganador no está en la ruleta. Recarga la página.");
       const start = rotation.current;
@@ -618,6 +621,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       busy.current = false;
       pausePhotoPreload(false);
       setPhotoProgress(null);
+      setFetching(false);
       setSpinning(false);
     }
   }
@@ -685,7 +689,9 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
                 )}
                 {canManage && (
                   <button type="button" className="w-del" title="Quitar ganador" aria-label={`Quitar a ${h.name} de los ganadores`}
-                    tabIndex={copy > 0 ? -1 : undefined} disabled={spinning || !!removing} onClick={() => removeWinner(h)}>✕</button>
+                    tabIndex={copy > 0 ? -1 : undefined} disabled={spinning || !!removing} onClick={() => removeWinner(h)}>
+                    {removing === h.id ? <span className="spinner" /> : "✕"}
+                  </button>
                 )}
               </div>
             </li>
@@ -728,20 +734,22 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       <aside className={`winners-rail${history.length ? "" : " empty"}${isNames ? " is-names" : ""}`} ref={railRef} aria-label="Ganadores">
         <div className="xmas-label">🏆 Ganadores{history.length ? ` (${history.length})` : ""}
           {canManage && history.length > 0 && (
-            <button type="button" className="w-reset" onClick={() => removeWinner(null)} disabled={spinning || !!removing}>Reiniciar</button>
+            <button type="button" className="w-reset" onClick={() => removeWinner(null)} disabled={spinning || !!removing}>
+              {removing === "all" ? <span className="spinner" /> : "Reiniciar"}
+            </button>
           )}
         </div>
         {rail}
       </aside>
 
-      <div ref={boxRef} className={`wheel-box xmas-wheel${spinning ? " is-spinning" : ""}${winner && !spinning ? " has-winner" : ""}`}>
+      <div ref={boxRef} className={`wheel-box xmas-wheel${fetching ? " is-preparing" : ""}${spinning ? " is-spinning" : ""}${winner && !spinning ? " has-winner" : ""}`}>
         <div className="xmas-pointer" ref={pointerRef}><span>⭐</span></div>
         <canvas ref={canvasRef} width={SIZE} height={SIZE} aria-label="Ruleta de participantes" />
         <div className="bulbs" aria-hidden="true">{bulbs}</div>
       </div>
 
       <aside className={`xmas-card winner${isNames ? " is-names" : ""}${spinning ? " is-spinning" : ""}${winner && !spinning ? " is-win" : ""}`} ref={cardRef}>
-        <div className={`xmas-label${idle ? " is-ref" : ""}`}>{winner ? "🎉 ¡Ganador!" : photoProgress ? <><span className="photo-prep">Preparando fotos…</span><span className="photo-prep-alt">🎶 Girando…</span></> : spinning ? "🎶 Girando…" : "🎄 ¡Listos para el sorteo!"}</div>
+        <div className={`xmas-label${idle ? " is-ref" : ""}`}>{winner ? "🎉 ¡Ganador!" : fetching ? "⚡ Sorteando…" : photoProgress ? <><span className="photo-prep">Preparando fotos…</span><span className="photo-prep-alt">🎶 Girando…</span></> : spinning ? "🎶 Girando…" : "🎄 ¡Listos para el sorteo!"}</div>
         {isNames ? (
           <>
             <div className="names-emblem" aria-hidden="true">
@@ -772,7 +780,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
           </>
         )}
         <button className="btn xmas-btn" onClick={() => spin()} disabled={spinning || (!!winner && !showWin)}>
-          {photoProgress ? "Preparando fotos…" : spinning ? "Girando…" : "🎁 Girar ruleta"}
+          {fetching ? <><span className="spinner" /> Iniciando giro…</> : photoProgress ? <><span className="spinner" /> Preparando fotos…</> : spinning ? "Girando…" : "🎁 Girar ruleta"}
         </button>
         {photoProgress && <p className="small photo-prep" role="status">{photoProgress.total ? `${photoProgress.ready} / ${photoProgress.total} fotos revisadas` : "Consultando el sorteo…"}</p>}
         {photoNotice && <p className="small photo-prep" role="status">{photoNotice}</p>}
