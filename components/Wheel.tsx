@@ -389,28 +389,37 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
   useEffect(() => {
     const stage = stageRef.current, card = cardRef.current, box = boxRef.current, rail = railRef.current;
     if (!stage || !card || !box || !rail) return;
+    const page = stage.closest(".xmas-page") as HTMLElement | null;
     const fit = () => {
+      const vh = Math.floor(window.visualViewport?.height || window.innerHeight);
+      if (page && vh > 0) page.style.setProperty("--app-h", `${vh}px`);
       const stacked = window.matchMedia(STACKED_MQ).matches;
       const POINTER = 0.06; // la estrella del puntero sobresale ~6 % por arriba
       // En celular vertical los ganadores son una fila entre la ruleta y el recuadro (le quitan alto, no ancho);
       // en PC/TV son una columna a la izquierda.
       const railW = !stacked && rail.offsetWidth ? rail.offsetWidth + 24 : 0;
       const railH = stacked && rail.offsetHeight ? rail.offsetHeight : 0;
-      const gaps = railH > 0 ? 16 : 8;
-      const availH = stacked ? stage.clientHeight - card.offsetHeight - railH - gaps - 12 : stage.clientHeight;
+      const gaps = railH > 0 ? 24 : 14;
+      const availH = stacked ? stage.clientHeight - card.offsetHeight - railH - gaps - 16 : stage.clientHeight;
       const availW = stage.clientWidth - railW - (stacked ? 0 : card.offsetWidth + 24);
-      const size = Math.max(160, Math.floor(Math.min(availW, availH / (1 + POINTER))));
+      const size = Math.max(150, Math.floor(Math.min(availW, availH / (1 + POINTER))));
       box.style.width = `${size}px`;
       stage.style.setProperty("--wheel", `${size}px`);
     };
     fit();
+    const raf = requestAnimationFrame(fit);
+    const settle = setTimeout(fit, 180);
     const ro = new ResizeObserver(fit);
     ro.observe(stage); ro.observe(card); ro.observe(rail);
     window.addEventListener("resize", fit);
+    window.addEventListener("orientationchange", fit);
     window.visualViewport?.addEventListener("resize", fit);
     return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(settle);
       ro.disconnect();
       window.removeEventListener("resize", fit);
+      window.removeEventListener("orientationchange", fit);
       window.visualViewport?.removeEventListener("resize", fit);
     };
   }, [n]);

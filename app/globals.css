@@ -340,7 +340,7 @@ body { padding-top: env(safe-area-inset-top); -webkit-tap-highlight-color: trans
 .win-overlay .win-content { z-index: 3; }
 
 /* ---------- Ruleta a pantalla completa, sin scroll ---------- */
-.xmas-page { height: 100%; max-height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.xmas-page { height: var(--app-h, 100dvh); max-height: var(--app-h, 100dvh); min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .xmas-page .container { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column;
   padding: calc(22px + env(safe-area-inset-top, 0px)) 20px calc(14px + env(safe-area-inset-bottom, 0px)); }
 .xmas-page .topbar { flex: none; margin-bottom: 10px; flex-wrap: nowrap; }
@@ -740,7 +740,7 @@ html[data-presenter][data-idle] .hidden-logout button { cursor: none; }
   .xmas-page .xmas-card.winner { grid-column: 1; grid-row: 3; }
 }
 /* La ruleta nunca hace scroll en el teléfono (ni el "rebote" al arrastrar) */
-html:has(.xmas-page) { height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+html:has(.xmas-page) { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body:has(.xmas-page) { height: 100%; margin: 0; padding: 0; overflow: hidden; overscroll-behavior: none; }
 /* Aviso informativo (sin internet, quedó en cola) */
 .warn-card { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 8%, var(--surface)); color: var(--text); margin-bottom: 12px; }
@@ -883,6 +883,11 @@ html[data-presenter] .photo-prep-alt, .is-mirror .photo-prep-alt { display: inli
 .audit-table-wrap { max-height: 420px; overflow-y: auto; }
 
 @media (max-width: 900px) and (max-aspect-ratio: 4/3) {
+  .xmas-page { overflow-y: auto; overflow-x: hidden; }
+  .xmas-page .container { padding: calc(18px + env(safe-area-inset-top, 0px)) 10px max(32px, calc(22px + env(safe-area-inset-bottom, 0px))); }
+  .xmas-page .stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; align-content: center; justify-items: center; gap: 12px; }
+  .xmas-page .xmas-card.winner > .xmas-label.is-ref { font-size: .82rem; }
+  .xmas-page .preload-status { display: none; }
   .xmas-page .topbar { gap: 6px; }
   .xmas-page .topbar-tools { gap: 6px; flex-wrap: nowrap; }
   .xmas-page .topbar-tools .btn { min-height: 0; padding: 6px 10px; font-size: .78rem; white-space: nowrap; }
@@ -891,6 +896,7 @@ html[data-presenter] .photo-prep-alt, .is-mirror .photo-prep-alt { display: inli
   .xmas-page .winners-rail.is-names .w-name { display: inline; font-size: .8rem; max-width: 42vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .xmas-page .winners-rail.is-names .float { padding: 6px 10px; gap: 6px; }
   .xmas-page .winners-rail.is-names .float:has(.w-del) { padding-right: 36px; }
+  .xmas-page .xmas-card.winner { height: auto !important; max-height: none; min-height: 0; padding: 10px 12px; }
   .xmas-page .xmas-card.winner.is-names { height: auto !important; max-height: none; min-height: 0; width: 100%;
     display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 10px 12px; }
   .xmas-page .xmas-card.winner.is-names .names-emblem svg { width: 26px; height: 26px; }
