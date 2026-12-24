@@ -77,6 +77,7 @@ async function RuletaPageContent({ espejo }: { espejo: boolean }) {
               ? <form method="post" action="/api/logout"><button className="btn secondary xmas-ghost">Salir</button></form>
               : isNombresRole
                 ? <>
+                    <a className="btn secondary xmas-ghost" href="/admin/ganadores">🏆 Ganadores</a>
                     <a className="btn secondary xmas-ghost" href="/admin/nombres">📋 Lista</a>
                     <form method="post" action="/api/logout"><button className="btn secondary xmas-ghost">Salir</button></form>
                   </>

@@ -4,7 +4,7 @@ import { SESSION_COOKIE, readSessionToken, homeFor, type Role } from "@/lib/sess
 // Admin: todo. Operador: /registro y su API. Pantalla (TV): solo la ruleta y el sorteo. Solo nombres: solo su ruleta y su lista.
 const ADMIN_ONLY = ["/admin", "/ruleta", "/api/draw", "/api/admin"];
 const TV_ONLY = ["/ruleta", "/api/draw"];
-const NOMBRES_ALLOWED = ["/ruleta", "/admin/nombres", "/api/draw", "/api/admin/draws", "/api/admin/nombres"];
+const NOMBRES_ALLOWED = ["/ruleta", "/admin/nombres", "/admin/ganadores", "/api/draw", "/api/admin/draws", "/api/admin/nombres", "/api/admin/ganadores"];
 const under = (pathname: string, list: string[]) => list.some((p) => pathname === p || pathname.startsWith(p + "/"));
 function allowed(role: Role, pathname: string) {
   if (role === "admin") return true;

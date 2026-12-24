@@ -375,6 +375,7 @@ export default function NombresManager({
           <a className="btn secondary" href="/ruleta">🎡 Abrir ruleta</a>
           {draws.length > 0 && (
             <>
+              <a className="btn secondary" href="/admin/ganadores">🏆 Informe / PDF</a>
               <a className="btn secondary" href="/api/admin/nombres/ganadores">⬇️ Ganadores Excel</a>
               {(isAdmin || modo === "nombres") && (
                 <button

@@ -45,6 +45,7 @@ export default async function CadetesPage({ searchParams }: { searchParams: Prom
           ? <button className="btn" name="modo" value="normal" disabled={!!loadError}>Volver a la ruleta normal</button>
           : <button className="btn" name="modo" value="cadetes" disabled={!!loadError || !cadetes.length}>🎓 Activar ruleta de cadetes</button>}
         <a className="btn secondary" href="/ruleta">🎡 Abrir ruleta</a>
+        <a className="btn secondary" href="/admin/ganadores">🏆 Ganadores</a>
       </form>
       {!cadetes.length && <p className="small">Carga la lista abajo para poder activar la ruleta de cadetes.</p>}
       <p className="small">Los ganadores de cadetes se guardan aparte: al volver al modo normal, sus ganadores y su lista siguen igual. Si una ruleta ya estaba abierta en otra pestaña, recárgala.</p>

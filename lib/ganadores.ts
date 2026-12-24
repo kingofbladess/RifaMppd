@@ -9,23 +9,54 @@ import { readCorte, despuesDelCorte } from "@/lib/ganadores-corte";
 // Dependencia (columna "Área") de las listas de la rifa y de cadetes que se subieron (cédula → área).
 import DEPENDENCIAS from "@/lib/dependencias-lista.json";
 
-// Ganadores de las dos ruletas (normal y cadetes), en orden de sorteo, para el informe y el Excel.
+// Ganadores de todas las ruletas (principal, cadetes y solo nombres), en orden de sorteo, para el informe y el Excel.
 export type Ganador = {
-  orden: number; ruleta: "Principal" | "Cadetes"; nombre: string; cedula: string; grado: string;
+  orden: number; ruleta: "Principal" | "Cadetes" | "Solo nombres"; nombre: string; cedula: string; grado: string;
   numero: number | null; hora: string; photoPath: string | null; photoUrl: string | null; dependencia: string;
 };
 
+type NombreDrawRaw = { id: string; nombre: string; at: string };
+
+// Solo los ganadores del módulo "Solo nombres" (sin tocar participants/draws: seguro para el rol "nombres").
+export async function informeSoloNombres(): Promise<{ rifa: string; ganadores: Ganador[] }> {
+  const [raffle, nom, corte] = await Promise.all([
+    getActiveRaffle().catch(() => null),
+    readStorageJson<{ draws?: NombreDrawRaw[] }>("_nombres/ganadores.json"),
+    readCorte(),
+  ]);
+  const ganadores: Ganador[] = (nom?.draws ?? [])
+    .filter((d) => despuesDelCorte(corte, d.at))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map((d, i) => ({
+      orden: i + 1,
+      ruleta: "Solo nombres",
+      nombre: d.nombre,
+      cedula: "",
+      grado: "",
+      numero: null,
+      hora: d.at,
+      photoPath: null,
+      photoUrl: null,
+      dependencia: "",
+    }));
+  return { rifa: raffle?.name ?? "Rifa", ganadores };
+}
+
 export async function informeGanadores(conFotos: boolean): Promise<{ rifa: string; ganadores: Ganador[] }> {
   const raffle = await getActiveRaffle();
-  if (!raffle) return { rifa: "", ganadores: [] };
+  if (!raffle) {
+    const solo = await informeSoloNombres();
+    return { rifa: solo.rifa, ganadores: solo.ganadores };
+  }
   const sb = supabaseAdmin();
   type P = { id: string; full_name: string; document_number: string; rank: string | null; raffle_number: number; photo_path: string };
-  const [inscritos, draws, cad, corte, lista] = await Promise.all([
+  const [inscritos, draws, cad, nom, corte, lista] = await Promise.all([
     fetchAll<P>((from, to) => sb.from("participants").select("id, full_name, document_number, rank, raffle_number, photo_path")
       .eq("raffle_id", raffle.id).order("id").range(from, to)),
     fetchAll<{ participant_id: string; created_at: string }>((from, to) => sb.from("draws").select("participant_id, created_at")
       .eq("raffle_id", raffle.id).order("created_at").range(from, to)),
     readStorageJson<{ draws?: { cedula: string; at: string }[] }>("_cadetes/ganadores.json"),
+    readStorageJson<{ draws?: NombreDrawRaw[] }>("_nombres/ganadores.json"),
     readCorte(),
     readStorageJson<{ cadetes?: { cedula: string; conGrado?: true }[] }>("_cadetes/lista.json"),
   ]);
@@ -53,8 +84,15 @@ export async function informeGanadores(conFotos: boolean): Promise<{ rifa: strin
     if (c.dependencia) g.dependencia = c.dependencia;
     if (c.foto) g.photoUrl = c.foto;
   });
+  const soloNombres: Ganador[] = (nom?.draws ?? []).map((d) => ({
+    orden: 0, ruleta: "Solo nombres", nombre: d.nombre, cedula: "", grado: "", numero: null, hora: d.at,
+    photoPath: null, photoUrl: null, dependencia: "",
+  }));
   // Solo los ganadores desde la última limpieza de la lista, numerados otra vez desde 1.
-  const ganadores = todos.filter((g) => despuesDelCorte(corte, g.hora)).map((g, i) => ({ ...g, orden: i + 1 }));
+  const ganadores = [...todos, ...soloNombres]
+    .filter((g) => despuesDelCorte(corte, g.hora))
+    .sort((a, b) => Date.parse(a.hora) - Date.parse(b.hora))
+    .map((g, i) => ({ ...g, orden: i + 1 }));
   if (conFotos) {
     const urls = await signPhotos(ganadores.map((g) => g.photoPath).filter((p): p is string => !!p), 12 * 60 * 60);
     ganadores.forEach((g) => { if (!g.photoUrl) g.photoUrl = g.photoPath ? urls.get(g.photoPath) ?? null : null; }); // la foto corregida se respeta
