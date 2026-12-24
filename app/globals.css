@@ -779,3 +779,113 @@ html[data-presenter] .xmas-card .xmas-btn, html[data-presenter] .win-actions { d
 html[data-presenter] .preload-status, .is-mirror .preload-status,
 html[data-presenter] .photo-prep, .is-mirror .photo-prep { display: none !important; }
 html[data-presenter] .photo-prep-alt, .is-mirror .photo-prep-alt { display: inline; }
+
+/* ---------- Módulo Solo nombres (Admin) ---------- */
+.nombres-notice { margin-bottom: 14px; padding: 12px 16px; border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: color-mix(in srgb, var(--ok) 9%, var(--surface)); color: var(--ok); font-weight: 600; }
+.nombres-mode-card { margin-bottom: 18px; }
+.nombres-mode-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.nombres-eyebrow { font-size: .72rem; font-weight: 700; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; margin-bottom: 2px; }
+.nombres-mode-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 1.35rem; margin: 0; }
+.nombres-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; max-width: 540px; }
+.nombres-stat { background: var(--field); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; display: flex; align-items: baseline; gap: 8px; }
+.nombres-stat strong { font-size: 1.45rem; font-variant-numeric: tabular-nums; line-height: 1; }
+.nombres-stat span { font-size: .82rem; color: var(--muted); }
+.nombres-stat.is-won { background: color-mix(in srgb, var(--accent-2) 12%, var(--surface)); border-color: color-mix(in srgb, var(--accent-2) 35%, var(--border)); }
+.nombres-stat.is-won strong { color: var(--warn); }
+.nombres-stat.is-avail { background: color-mix(in srgb, var(--ok) 10%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 30%, var(--border)); }
+.nombres-stat.is-avail strong { color: var(--ok); }
+.nombres-mode-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.nombres-seg { display: inline-flex; padding: 4px; border-radius: 12px; background: var(--field); border: 1px solid var(--border); gap: 4px; }
+.nombres-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700; font-size: .9rem;
+  padding: 8px 16px; border-radius: 9px; cursor: pointer; transition: background-color .15s, color .15s, box-shadow .15s; }
+.nombres-seg button:hover:not(:disabled):not(.active) { color: var(--text); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.nombres-seg button.active { background: var(--grad); color: #fff; box-shadow: var(--glow); }
+.nombres-seg button:disabled { opacity: .45; cursor: not-allowed; }
+.nombres-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr); gap: 18px; align-items: start; }
+.nombres-panel h2 { margin-bottom: 14px; font-size: 1.15rem; }
+.nombres-add-one { margin-bottom: 18px; }
+.nombres-add-row { display: flex; gap: 8px; }
+.nombres-add-row input { flex: 1; min-width: 0; }
+.nombres-add-row .btn { flex: none; padding-inline: 18px; }
+.nombres-bulk textarea { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--field); color: var(--text); font: inherit; line-height: 1.45; }
+.nombres-bulk textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); background: var(--surface); }
+.nombres-bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; margin-top: 10px; }
+.nombres-import { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border); }
+.nombres-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.nombres-list-head h2 { margin: 0; }
+.nombres-clear { color: var(--err) !important; font-weight: 600; }
+.nombres-tools { display: grid; gap: 10px; margin-bottom: 10px; }
+.nombres-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-btn { border: 1px solid var(--border); background: var(--field); color: var(--muted); font: inherit; font-size: .8rem; font-weight: 600;
+  padding: 5px 11px; border-radius: 99px; cursor: pointer; transition: all .15s; }
+.chip-btn.active { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.badge.gold { background: color-mix(in srgb, var(--accent-2) 22%, transparent); color: var(--warn); font-weight: 700; white-space: nowrap; }
+.nombres-table-wrap { max-height: 520px; overflow-y: auto; }
+.nombres-table th, .nombres-table td { padding: 10px 8px; }
+.nombres-cell-name { font-weight: 600; }
+@media (max-width: 900px) { .nombres-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .nombres-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: none; }
+  .nombres-stat { flex-direction: column; gap: 2px; padding: 8px 10px; }
+  .nombres-seg { width: 100%; }
+  .nombres-seg button { flex: 1; padding: 8px 6px; font-size: .82rem; }
+  .panel-actions { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ---------- Ruleta en modo Solo nombres ---------- */
+.winners-rail.is-names .float { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 10px 14px; }
+.winners-rail.is-names .float:has(.w-del) { padding-right: 40px; }
+.winners-rail.is-names .w-pos { margin-right: 0; font-size: .78rem; min-width: 2.2em; }
+.winners-rail.is-names .w-name { font-size: .95rem; font-weight: 700; color: #fff8ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.xmas-card.winner.is-names { justify-content: center; gap: clamp(12px, 2.8dvh, 26px); padding: clamp(18px, 3.6dvh, 36px) clamp(16px, 2.4vw, 30px); }
+.names-emblem { display: grid; place-items: center; margin: 0 auto; filter: drop-shadow(0 0 18px rgba(255,209,102,.55)); animation: float 3.4s ease-in-out infinite; }
+.names-emblem svg { width: clamp(46px, 9dvh, 76px); height: clamp(46px, 9dvh, 76px); }
+.xmas-card.winner.is-names.is-win .names-emblem { filter: drop-shadow(0 0 26px rgba(255,209,102,.9)); }
+.names-spotlight { width: 100%; min-height: 2.4em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: clamp(1.35rem, min(4.3dvh, 2.5vw), 2.55rem); font-weight: 900; line-height: 1.16; letter-spacing: -.01em; text-align: center;
+  padding: clamp(8px, 1.8dvh, 18px) clamp(8px, 1.2vw, 14px); border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.16)); border: 1px solid rgba(246,211,101,.32);
+  color: #fff8ec; text-shadow: 0 2px 10px rgba(0,0,0,.45); animation: numDrop var(--flip, .18s) ease-out; }
+.names-spotlight.is-idle { color: #ffe7a8; font-weight: 800; }
+.xmas-card.winner.is-names.is-win .names-spotlight { border-color: rgba(255,224,138,.75);
+  background: linear-gradient(180deg, rgba(255,209,102,.18), rgba(122,11,28,.35));
+  color: #fffbe6; text-shadow: 0 2px 0 #7a0b1c, 0 0 22px rgba(255,209,102,.55); }
+
+/* Cartel a pantalla completa solo nombre */
+.win-overlay.is-names .win-content { display: flex; flex-direction: column; align-items: center; max-width: min(94vw, 72rem); width: 100%; }
+.win-crest { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 2.6vw, 28px); width: min(76vw, 40rem); margin: clamp(8px, 2dvh, 18px) auto clamp(10px, 2.4dvh, 22px); }
+.win-crest-line { flex: 1; height: 2px; background: linear-gradient(90deg, transparent, rgba(255,209,102,.85), transparent); border-radius: 99px; }
+.win-crest svg { flex: none; width: clamp(42px, 7.5dvh, 66px); height: clamp(42px, 7.5dvh, 66px); filter: drop-shadow(0 0 18px rgba(255,209,102,.7)); }
+.win-name-banner { position: relative; max-width: 100%; padding: clamp(18px, 3.8dvh, 42px) clamp(24px, 5vw, 68px); border-radius: 24px;
+  background: linear-gradient(180deg, rgba(96,12,26,.86) 0%, rgba(42,8,16,.92) 100%);
+  border: 2.5px solid #f6d365;
+  box-shadow: 0 0 0 6px rgba(246,211,101,.16), 0 0 55px rgba(255,209,102,.32), 0 20px 50px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.35);
+  backdrop-filter: blur(8px); }
+.win-name-only { font-size: clamp(1.75rem, min(5.8vw, 7.6dvh), 4.6rem); font-weight: 900; line-height: 1.12; letter-spacing: .01em;
+  color: #fffdf5; text-wrap: balance; word-break: break-word;
+  text-shadow: 0 3px 0 #7a0b1c, 0 0 28px rgba(255,209,102,.55); }
+
+/* Pantalla final solo nombre */
+.xmas-done.is-names .xmas-done-list li { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; padding: 14px 16px; }
+.xmas-done.is-names .xmas-done-pos { grid-row: auto; }
+.xmas-done.is-names .w-name { font-size: 1.05rem; font-weight: 700; }
+
+/* Celular vertical y pantallas angostas en modo Solo nombres */
+@media (max-width: 900px) and (max-aspect-ratio: 4/3) {
+  .xmas-page .winners-rail.is-names .w-name { display: inline; font-size: .82rem; max-width: 44vw; }
+  .xmas-page .winners-rail.is-names .float { padding: 6px 10px; }
+  .xmas-page .winners-rail.is-names .float:has(.w-del) { padding-right: 36px; }
+  .xmas-page .xmas-card.winner.is-names { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 14px; }
+  .xmas-page .xmas-card.winner.is-names .names-emblem svg { width: 38px; height: 38px; }
+  .xmas-page .xmas-card.winner.is-names .names-spotlight { font-size: 1.35rem; min-height: 1.6em; padding: 8px 10px; }
+  .xmas-page .xmas-card.winner.is-names .xmas-btn { margin-top: 2px; }
+}
+@media (max-width: 760px) and (min-aspect-ratio: 4001/3000) {
+  .xmas-page .winners-rail.is-names { width: 112px; }
+  .xmas-page .winners-rail.is-names .w-name { display: inline; font-size: .72rem; }
+  .xmas-page .winners-rail.is-names .float { grid-template-columns: auto 1fr; padding: 5px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .names-emblem { animation: none; } }

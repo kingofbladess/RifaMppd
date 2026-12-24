@@ -2,6 +2,7 @@ import CadetesImport from "@/components/CadetesImport";
 import CadetesLista from "@/components/CadetesLista";
 import { getSession } from "@/lib/auth";
 import { readModo, cadetesRegistrados, readCadetDraws, readCadetes } from "@/lib/cadetes-store";
+import type { Modo } from "@/lib/cadetes";
 import { getActiveRaffle } from "@/lib/participants";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function CadetesPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; n?: string; c?: string }> }) {
   if ((await getSession())?.role !== "admin") return <main>No autorizado</main>;
   const params = await searchParams;
-  let modo: "normal" | "cadetes" = "normal", lista = null, ganados: string[] = [], registrados: { cedula: string }[] = [], ganaronNormal = new Set<string>(), conGrado = new Set<string>(), loadError = "";
+  let modo: Modo = "normal", lista = null, ganados: string[] = [], registrados: { cedula: string }[] = [], ganaronNormal = new Set<string>(), conGrado = new Set<string>(), loadError = "";
   try {
     const raffle = await getActiveRaffle();
     [modo, lista, ganados, { registrados, ganaronNormal, conGrado }] = await Promise.all([readModo(), readCadetes(), readCadetDraws(), cadetesRegistrados(raffle?.id ?? null)]);
@@ -33,7 +34,7 @@ export default async function CadetesPage({ searchParams }: { searchParams: Prom
     {params.ok && okText[params.ok] && <p role="status">{okText[params.ok]}</p>}
 
     <div className="card">
-      <h2>Modo actual: {modo === "cadetes" ? "🎓 Cadetes" : "Normal"}</h2>
+      <h2>Modo actual: {modo === "cadetes" ? "🎓 Cadetes" : modo === "nombres" ? "🏷️ Solo nombres" : "Normal"}</h2>
       <p>{modo === "cadetes"
         ? "La ruleta y la TV muestran solo a los cadetes registrados que están en la lista (por cédula), todos con la misma probabilidad."
         : "La ruleta y la TV funcionan como siempre (inscritos, lista de la rifa y regla por grado), sin los cadetes de la lista."}</p>

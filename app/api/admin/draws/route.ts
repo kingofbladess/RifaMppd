@@ -4,6 +4,8 @@ import { getActiveRaffle } from "@/lib/participants";
 import { writeWheelState } from "@/lib/wheel-state";
 import { readModo, removeCadetDraws } from "@/lib/cadetes-store";
 import { cedulaDeId } from "@/lib/cadetes";
+import { esNombreId } from "@/lib/nombres";
+import { removeNombreDraws } from "@/lib/nombres-store";
 
 export const runtime = "nodejs";
 
@@ -22,6 +24,16 @@ export async function DELETE(req: Request) {
   }
   if (typeof body?.modo === "string" && body.modo !== modo)
     return NextResponse.json({ error: "La lista de la ruleta cambió. Recarga la página." }, { status: 409 });
+  const esNombre = typeof body?.participantId === "string" && esNombreId(body.participantId);
+  if (esNombre || (body?.all === true && modo === "nombres")) {
+    try {
+      await removeNombreDraws(esNombre ? (body!.participantId as string) : null);
+    } catch (e) {
+      return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    }
+    await writeWheelState({ closed: null, at: new Date().toISOString() }).catch(() => {});
+    return NextResponse.json({ ok: true });
+  }
   if (cedula || (body?.all === true && modo === "cadetes")) {
     try {
       await removeCadetDraws(cedula);

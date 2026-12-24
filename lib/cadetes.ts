@@ -5,7 +5,7 @@ import { normalizeRaffleDocument } from "./raffle-eligibility";
 // conGrado: agregado a propósito aunque tenga grado militar. Sale en la ruleta de cadetes (y no en la normal)
 // aunque esté inscrito con grado; sin esta marca, quien se inscribió con grado va a la ruleta normal.
 export type Cadete = { cedula: string; nombre: string; grado: string | null; conGrado?: true };
-export type Modo = "normal" | "cadetes";
+export type Modo = "normal" | "cadetes" | "nombres";
 export const MAX_CADETES = 5000;
 
 // En la ruleta cada cadete tiene id "cad-<cédula>": nunca choca con el id (uuid) de un inscrito.

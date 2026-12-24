@@ -6,6 +6,7 @@ import HiddenLogout from "@/components/HiddenLogout";
 import { getActiveRaffle } from "@/lib/participants";
 import { getSession } from "@/lib/auth";
 import { readModo, getCadetWheel, ruletaVisible, ganadoresCadetes } from "@/lib/cadetes-store";
+import { getNombresWheel } from "@/lib/nombres-store";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,11 @@ async function RuletaPageContent({ espejo }: { espejo: boolean }) {
   // ganadores (winners, otherWinners) solo trae los de después de la última limpieza (ver lib/ganadores-corte.ts).
   // otherWinners: los ganadores de la otra ruleta, que también salen en la lista de ganadores (solo se muestran).
   const { participants, winners, drawIds, otherWinners }: { participants: WheelParticipant[]; winners: WheelParticipant[]; drawIds?: string[]; otherWinners: WheelParticipant[] } =
-    modo === "cadetes"
-      ? await getCadetWheel(raffle?.id ?? null)
-      : await Promise.all([ruletaVisible(), ganadoresCadetes(raffle?.id ?? null)]).then(([w, otherWinners]) => ({ ...w, otherWinners }));
+    modo === "nombres"
+      ? await getNombresWheel()
+      : modo === "cadetes"
+        ? await getCadetWheel(raffle?.id ?? null)
+        : await Promise.all([ruletaVisible(), ganadoresCadetes(raffle?.id ?? null)]).then(([w, otherWinners]) => ({ ...w, otherWinners }));
   const digits = String(raffle?.number_max ?? 9999).length;
   // La TV es un espejo: muestra en vivo lo que se gira desde otra pantalla. Un admin puede verlo con ?espejo=1.
   const mirror = session?.role === "tv" || espejo;

@@ -20,7 +20,9 @@ type Ganadores = { draws: { cedula: string; at: string }[] };
 // Si no se puede leer, lanza error (la TV reintenta) en vez de suponer "normal" y recargarse en pleno sorteo.
 export async function readModo(): Promise<Modo> {
   const m = await readStorageJson<{ modo?: string }>(MODO);
-  return m?.modo === "cadetes" ? "cadetes" : "normal";
+  if (m?.modo === "cadetes") return "cadetes";
+  if (m?.modo === "nombres") return "nombres";
+  return "normal";
 }
 
 export async function writeModo(modo: Modo, by: string) {

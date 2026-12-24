@@ -9,6 +9,8 @@ import { eligibleRafflePool } from "@/lib/raffle-eligibility";
 import { elegirGanador } from "@/lib/grados";
 import { readModo, cadetesRegistrados, readCadetDraws, addCadetDraw, excluidosRuletaNormal } from "@/lib/cadetes-store";
 import { cadeteId, elegirCadete } from "@/lib/cadetes";
+import { readNombres, readNombreDraws, addNombreDraw } from "@/lib/nombres-store";
+import { elegirNombre } from "@/lib/nombres";
 
 export const runtime = "nodejs";
 
@@ -22,6 +24,15 @@ export async function GET() {
     [raffle, modo] = await Promise.all([getActiveRaffle(), readModo()]);
   } catch (e) {
     return NextResponse.json({ error: (e as { message?: string })?.message ?? "Error" }, { status: 503 });
+  }
+  if (modo === "nombres") {
+    try {
+      const [draws, state] = await Promise.all([readNombreDraws(), readWheelState()]);
+      return NextResponse.json({ modo, draws: draws.map((d) => ({ participantId: d.id })), closed: state?.closed ?? null },
+        { headers: { "Cache-Control": "no-store" } });
+    } catch (e) {
+      return NextResponse.json({ error: (e as { message?: string })?.message ?? "Error" }, { status: 503 });
+    }
   }
   if (modo === "cadetes") {
     try {
@@ -74,6 +85,7 @@ async function drawWinner(req: Request) {
   // Los mensajes de la ruleta nunca dicen "cadetes": se ven en pantalla y el público no debe notar el cambio.
   if (typeof body?.modo === "string" && body.modo !== modo)
     return NextResponse.json({ error: "La lista de la ruleta cambió. Recarga la página." }, { status: 409 });
+  if (modo === "nombres") return drawNombre(onScreen);
   if (modo === "cadetes") return drawCadet(onScreen);
   const raffle = await getActiveRaffle();
   if (!raffle) return NextResponse.json({ error: "No hay rifa activa" }, { status: 409 });
@@ -142,4 +154,19 @@ async function drawCadet(onScreen: Set<string> | null) {
   const winner = elegirCadete(pool, randomInt)!;
   await addCadetDraw(winner.cedula);
   return NextResponse.json({ participantId: cadeteId(winner.cedula), at: new Date().toISOString() });
+}
+
+// Ruleta solo nombres: misma probabilidad para todos los nombres disponibles (sin fotos, cédula ni grado).
+async function drawNombre(onScreen: Set<string> | null) {
+  const [lista, draws] = await Promise.all([readNombres(), readNombreDraws()]);
+  const nombres = lista?.nombres ?? [];
+  if (!nombres.length) return NextResponse.json({ error: "Carga primero la lista de nombres en el panel del administrador." }, { status: 409 });
+  const won = new Set(draws.map((d) => d.id));
+  const available = nombres.filter((item) => !won.has(item.id));
+  if (!available.length) return NextResponse.json({ error: "No quedan participantes sin premio." }, { status: 409 });
+  const pool = available.filter((item) => !onScreen || onScreen.has(item.id));
+  if (!pool.length) return NextResponse.json({ error: "Los participantes disponibles no están en esta pantalla. Recarga la ruleta." }, { status: 409 });
+  const winner = elegirNombre(pool, randomInt)!;
+  const saved = await addNombreDraw(winner);
+  return NextResponse.json({ participantId: saved.id, at: saved.at });
 }

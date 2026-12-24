@@ -115,7 +115,8 @@ function useSounds() {
 // Espejo (usuario TV): no tiene botones; repite en vivo los giros que se hacen desde otra pantalla.
 const MIRROR_POLL_MS = 1500;
 
-export default function Wheel({ participants: initial, pastWinners = [], digits, canManage = false, mirror = false, modo = "normal", drawIds, otherWinners = [] }: { participants: WheelParticipant[]; pastWinners?: WheelParticipant[]; digits: number; canManage?: boolean; mirror?: boolean; modo?: "normal" | "cadetes"; drawIds?: string[]; otherWinners?: WheelParticipant[] }) {
+export default function Wheel({ participants: initial, pastWinners = [], digits, canManage = false, mirror = false, modo = "normal", drawIds, otherWinners = [] }: { participants: WheelParticipant[]; pastWinners?: WheelParticipant[]; digits: number; canManage?: boolean; mirror?: boolean; modo?: "normal" | "cadetes" | "nombres"; drawIds?: string[]; otherWinners?: WheelParticipant[] }) {
+  const isNames = modo === "nombres";
   // Quien gana sale de la ruleta para que no pueda volver a salir.
   const [participants, setParticipants] = useState(initial);
   useEffect(() => setParticipants(initial), [initial]);
@@ -186,8 +187,8 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
 
   const n = participants.length;
   const seg = n ? TAU / n : TAU;
-  const showPhotos = n <= 40;
-  const showNames = n <= 80;
+  const showPhotos = !isNames && n <= 40;
+  const showNames = isNames ? n <= 120 : n <= 80;
   const showNumbers = n <= 400; // con más se ocultan los textos, pero se conserva una porción por participante
   // Con muchas personas el puntero pasa por cientos por segundo: mientras gira, el recuadro no descarga fotos
   // (se trabaría la TV y la red); solo pasan números e iniciales y la foto del ganador aparece al detenerse.
@@ -253,23 +254,36 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       }
       ctx.fillStyle = LIGHT.has(color) ? "#7a0b1c" : "#fff";
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
-      const fs = Math.max(11, Math.min(30, Math.sin(Math.min(seg / 2, Math.PI / 2.4)) * textEnd * 0.9));
+      const fs = Math.max(isNames ? 10.5 : 11, Math.min(isNames ? 28 : 30, Math.sin(Math.min(seg / 2, Math.PI / 2.4)) * textEnd * 0.9));
       ctx.font = `800 ${fs}px system-ui, sans-serif`;
-      // Se prueba de más largo a más corto (dos palabras, primer nombre) y solo se corta con "…" si ni el primer nombre cabe.
-      const room = textEnd - 96, words = p.name.split(" ").filter(Boolean);
+      // Se prueba de más largo a más corto y solo se corta con "…" si ni el primer nombre cabe.
+      const room = textEnd - (isNames ? 92 : 96), words = p.name.split(" ").filter(Boolean);
       const id = label(p);
-      const options = showNames ? [words.slice(0, 2).join(" "), words[0]].map((w) => `${id} · ${w}`) : [id];
+      const shortTwo = words.slice(0, 2).join(" ");
+      const firstWord = words[0] ?? p.name;
+      const options = isNames
+        ? [...new Set([p.name, shortTwo, firstWord].filter(Boolean))]
+        : showNames ? [shortTwo, firstWord].map((w) => `${id} · ${w}`) : [id];
+      const minLen = isNames ? 4 : id.length + 4;
       let t = options.find((o) => ctx.measureText(o).width <= room);
       if (!t) {
         t = options.at(-1)!;
-        while (ctx.measureText(t + "…").width > room && t.length > id.length + 4) t = t.slice(0, -1);
-        t = t.length > id.length + 4 ? t + "…" : id;
+        while (ctx.measureText(t + "…").width > room && t.length > minLen) t = t.slice(0, -1);
+        t = t.length > minLen ? t + "…" : isNames ? firstWord : id;
       }
-      ctx.fillText(t, textEnd, 0);
+      if (isNames && !LIGHT.has(color)) {
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,.3)";
+        ctx.shadowBlur = 4;
+        ctx.fillText(t, textEnd, 0);
+        ctx.restore();
+      } else {
+        ctx.fillText(t, textEnd, 0);
+      }
       ctx.restore();
     });
     return canvas;
-  }, [participants, n, seg, showPhotos, showNames, showNumbers, digits]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [participants, n, seg, showPhotos, showNames, showNumbers, digits, isNames]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const draw = useCallback(() => {
     const ctx = canvasRef.current?.getContext("2d");
@@ -476,8 +490,10 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
     sounds.unlock();
     setError(null);
     setPhotoNotice(null);
-    setPhotoProgress({ ready: 0, total: 0 });
-    pausePhotoPreload(true); // la red queda libre para el sorteo y las fotos de este giro
+    if (!isNames) {
+      setPhotoProgress({ ready: 0, total: 0 });
+      pausePhotoPreload(true); // la red queda libre para el sorteo y las fotos de este giro
+    }
     setCurrent(null);
     setWinner(null);
     setShowWin(false);
@@ -527,17 +543,19 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
         return participants[indexAtPointer(start + (target - start) * spinProgress(t) + wind)];
       });
       cardPlan[cardPlan.length - 1] = participants[idx];
-      let preparing = true;
-      const result = prepareSpinPhotos([participants[idx], ...cardPlan].flatMap((p) => p.photoUrl ? [p.photoUrl] : []),
-        (ready, total) => { if (preparing) setPhotoProgress({ ready, total }); });
-      spinPhotos.current = result.photos;
-      await result.ready;
-      preparing = false;
-      void result.done.then(() => {
-        const missing = new Set(cardPlan.filter((p) => !p.photoUrl || !result.photos.has(p.photoUrl)).map((p) => p.id)).size;
-        if (missing) setPhotoNotice(`${missing} participante${missing === 1 ? "" : "s"} de la secuencia sin foto disponible; se mostraron sus iniciales.`);
-      });
-      setPhotoProgress(null);
+      if (!isNames) {
+        let preparing = true;
+        const result = prepareSpinPhotos([participants[idx], ...cardPlan].flatMap((p) => p.photoUrl ? [p.photoUrl] : []),
+          (ready, total) => { if (preparing) setPhotoProgress({ ready, total }); });
+        spinPhotos.current = result.photos;
+        await result.ready;
+        preparing = false;
+        void result.done.then(() => {
+          const missing = new Set(cardPlan.filter((p) => !p.photoUrl || !result.photos.has(p.photoUrl)).map((p) => p.id)).size;
+          if (missing) setPhotoNotice(`${missing} participante${missing === 1 ? "" : "s"} de la secuencia sin foto disponible; se mostraron sus iniciales.`);
+        });
+        setPhotoProgress(null);
+      }
       setCurrent(cardPlan[0]);
 
       const t0 = performance.now();
@@ -646,9 +664,18 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
           history.map((h, i) => (
             <li key={`${copy}-${h.id}`} aria-hidden={copy > 0 || undefined}>
               <div className="float" style={{ animationDelay: `${-(i % 5) * .6}s` }}>
-                {face(h, 40, ".85rem")}
-                <span className="w-num"><span className="w-pos">{history.length - i}.º</span>{label(h)}</span>
-                <span className="w-name">{h.name}</span>
+                {isNames ? (
+                  <>
+                    <span className="w-pos">{history.length - i}.º</span>
+                    <span className="w-name">{h.name}</span>
+                  </>
+                ) : (
+                  <>
+                    {face(h, 40, ".85rem")}
+                    <span className="w-num"><span className="w-pos">{history.length - i}.º</span>{label(h)}</span>
+                    <span className="w-name">{h.name}</span>
+                  </>
+                )}
                 {canManage && (
                   <button type="button" className="w-del" title="Quitar ganador" aria-label={`Quitar a ${h.name} de los ganadores`}
                     tabIndex={copy > 0 ? -1 : undefined} disabled={spinning || !!removing} onClick={() => removeWinner(h)}>✕</button>
@@ -658,19 +685,19 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
           )))}
       </ul>
     </div>
-  ) : <p className="w-empty">🎁 Aquí aparecerán los ganadores</p>, [history, rolls, digits, badPhotos, canManage, spinning, removing, removeWinner]); // eslint-disable-line react-hooks/exhaustive-deps
+  ) : <p className="w-empty">🎁 Aquí aparecerán los ganadores</p>, [history, rolls, digits, badPhotos, canManage, spinning, removing, removeWinner, isNames]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sin nadie en la ruleta: pantalla final con todos los ganadores (o aviso si aún no hay inscritos).
   if (!n) return history.length ? (
-    <div className="xmas-done">
+    <div className={`xmas-done${isNames ? " is-names" : ""}`}>
       <div className="xmas-done-title">🎉 ¡Sorteo terminado!</div>
       <p className="xmas-done-sub">Todos los participantes ya ganaron un premio. ¡Felicidades!</p>
       <ul className="xmas-done-list">
         {[...history].reverse().map((h, i) => (
           <li key={h.id} style={{ animationDelay: `${i * .08}s` }}>
             <span className="xmas-done-pos">{i + 1}</span>
-            {face(h, 56, "1rem")}
-            <span className="w-num">{label(h)}</span>
+            {!isNames && face(h, 56, "1rem")}
+            {!isNames && <span className="w-num">{label(h)}</span>}
             <span className="w-name">{h.name}</span>
           </li>
         ))}
@@ -691,7 +718,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
   return (
     <div className="stage" ref={stageRef}>
       {/* Ganadores a la izquierda: cada nuevo cae desde arriba y todos flotan suavemente */}
-      <aside className={`winners-rail${history.length ? "" : " empty"}`} ref={railRef} aria-label="Ganadores">
+      <aside className={`winners-rail${history.length ? "" : " empty"}${isNames ? " is-names" : ""}`} ref={railRef} aria-label="Ganadores">
         <div className="xmas-label">🏆 Ganadores{history.length ? ` (${history.length})` : ""}
           {canManage && history.length > 0 && (
             <button type="button" className="w-reset" onClick={() => removeWinner(null)} disabled={spinning || !!removing}>Reiniciar</button>
@@ -706,20 +733,43 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
         <div className="bulbs" aria-hidden="true">{bulbs}</div>
       </div>
 
-      <aside className={`xmas-card winner${spinning ? " is-spinning" : ""}${winner && !spinning ? " is-win" : ""}`} ref={cardRef}>
+      <aside className={`xmas-card winner${isNames ? " is-names" : ""}${spinning ? " is-spinning" : ""}${winner && !spinning ? " is-win" : ""}`} ref={cardRef}>
         <div className={`xmas-label${idle ? " is-ref" : ""}`}>{winner ? "🎉 ¡Ganador!" : photoProgress ? <><span className="photo-prep">Preparando fotos…</span><span className="photo-prep-alt">🎶 Girando…</span></> : spinning ? "🎶 Girando…" : "🎄 ¡Listos para el sorteo!"}</div>
-        <div className="xmas-face" key={`f-${shown?.id}`}>{face(shown, 150, "3.2rem", true)}</div>
-        <div className="num" key={`n-${shown?.id}`}><span className="num-ced">{shown ? label(shown) : idle ? "\u00a0" : "—"}</span></div>
-        {/* Nombre y grado ocupan siempre el mismo alto: la tarjeta no salta mientras gira. */}
-        <div className="xmas-name">{shown?.name ?? (idle ? "¡Gira la ruleta!" : "\u00a0")}</div>
-        {/* Ruleta de cadetes: todos son cadetes, así que no se muestra grado mientras gira; "Cadete" sale solo con el ganador. */}
-        <div className="xmas-rank">{modo === "cadetes" ? (winner && !spinning ? winner.rank || "Cadete" : "\u00a0") : shown ? shown.rank || "Civil" : "\u00a0"}</div>
+        {isNames ? (
+          <>
+            <div className="names-emblem" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="64" height="64" fill="none">
+                <defs>
+                  <linearGradient id="nomStarGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fff8d6" />
+                    <stop offset="55%" stopColor="#ffd166" />
+                    <stop offset="100%" stopColor="#b87e00" />
+                  </linearGradient>
+                </defs>
+                <circle cx="32" cy="32" r="28" stroke="url(#nomStarGrad)" strokeWidth="1.5" opacity=".45" />
+                <path d="M32 11l5.6 12.1L51 24.8l-9.9 9.1 2.7 13.1L32 40.3 20.2 47l2.7-13.1L13 24.8l13.4-1.7L32 11z" fill="url(#nomStarGrad)" stroke="#7a0b1c" strokeWidth="1.2" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <div className={`names-spotlight${idle ? " is-idle" : ""}`} key={`ns-${shown?.id ?? "idle"}`}>
+              {shown ? shown.name : "¡Gira la ruleta!"}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="xmas-face" key={`f-${shown?.id}`}>{face(shown, 150, "3.2rem", true)}</div>
+            <div className="num" key={`n-${shown?.id}`}><span className="num-ced">{shown ? label(shown) : idle ? "\u00a0" : "—"}</span></div>
+            {/* Nombre y grado ocupan siempre el mismo alto: la tarjeta no salta mientras gira. */}
+            <div className="xmas-name">{shown?.name ?? (idle ? "¡Gira la ruleta!" : "\u00a0")}</div>
+            {/* Ruleta de cadetes: todos son cadetes, así que no se muestra grado mientras gira; "Cadete" sale solo con el ganador. */}
+            <div className="xmas-rank">{modo === "cadetes" ? (winner && !spinning ? winner.rank || "Cadete" : "\u00a0") : shown ? shown.rank || "Civil" : "\u00a0"}</div>
+          </>
+        )}
         <button className="btn xmas-btn" onClick={() => spin()} disabled={spinning || (!!winner && !showWin)}>
           {photoProgress ? "Preparando fotos…" : spinning ? "Girando…" : "🎁 Girar ruleta"}
         </button>
         {photoProgress && <p className="small photo-prep" role="status">{photoProgress.total ? `${photoProgress.ready} / ${photoProgress.total} fotos revisadas` : "Consultando el sorteo…"}</p>}
         {photoNotice && <p className="small photo-prep" role="status">{photoNotice}</p>}
-        {preload && preload.total > 0 && preloadShown && !spinning && (
+        {!isNames && preload && preload.total > 0 && preloadShown && !spinning && (
           <p className="small preload-status" role="status">
             {preloadDone ? `✓ Fotos listas (${preload.total - preload.failed}${preload.failed ? `, ${preload.failed} sin foto` : ""})` : `Precargando fotos ${preload.ready} / ${preload.total}`}
           </p>
@@ -729,16 +779,42 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       </aside>
 
       {showWin && winner && (
-        <div className="win-overlay" role="dialog" aria-modal="true" aria-label={`Ganador ${winner.name}`} onClick={closeWin}>
+        <div className={`win-overlay${isNames ? " is-names" : ""}`} role="dialog" aria-modal="true" aria-label={`Ganador ${winner.name}`} onClick={closeWin}>
           <WavingFlag />
           <Fireworks active />
           <div className="win-content" onClick={(e) => e.stopPropagation()}>
             <div className="win-pos">Ganador n.º {history.length}</div>
             <div className="win-title" data-text="¡GANADOR!">¡GANADOR!</div>
-            <div className="win-face">{face(winner, 190, "4rem", true)}</div>
-            <div className="win-num">{label(winner)}</div>
-            <div className="win-name">{winner.name}</div>
-            <div className="win-rank">{winner.rank || "Civil"}</div>
+            {isNames ? (
+              <>
+                <div className="win-crest" aria-hidden="true">
+                  <span className="win-crest-line" />
+                  <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+                    <defs>
+                      <linearGradient id="winTrophyGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#fff8d6" />
+                        <stop offset="50%" stopColor="#ffd166" />
+                        <stop offset="100%" stopColor="#b87e00" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M20 14h24v12c0 8-5.4 14-12 14s-12-6-12-14V14z" fill="url(#winTrophyGrad)" stroke="#7a0b1c" strokeWidth="1.5" />
+                    <path d="M20 18h-7c0 7 3.2 11 7.6 11.5M44 18h7c0 7-3.2 11-7.6 11.5" stroke="url(#winTrophyGrad)" strokeWidth="3.2" strokeLinecap="round" />
+                    <path d="M32 40v8M23 52h18l-2-4H25l-2 4z" fill="url(#winTrophyGrad)" stroke="#7a0b1c" strokeWidth="1.2" strokeLinejoin="round" />
+                  </svg>
+                  <span className="win-crest-line" />
+                </div>
+                <div className="win-name-banner">
+                  <div className="win-name-only">{winner.name}</div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="win-face">{face(winner, 190, "4rem", true)}</div>
+                <div className="win-num">{label(winner)}</div>
+                <div className="win-name">{winner.name}</div>
+                <div className="win-rank">{winner.rank || "Civil"}</div>
+              </>
+            )}
             <div className="win-actions">
               <button className="btn xmas-btn" onClick={() => { closeWin(); setQueued(true); }}>🎁 Girar otra vez</button>
               <button className="btn secondary" onClick={closeWin}>Cerrar</button>
