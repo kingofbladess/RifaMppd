@@ -18,13 +18,15 @@ export const runtime = "nodejs";
 
 // Lista de sorteos en orden: la pantalla espejo (TV) la consulta seguido para repetir cada giro.
 export async function GET() {
-  const session = await getSession();
-  // Si Supabase falla un instante se responde error (no una lista vacía): la TV lo tomaba como "quitaron todos
-  // los ganadores" y se recargaba en pleno evento. Con error, la TV solo reintenta en el siguiente ciclo.
-  let raffle, modo;
+  // Lecturas iniciales en paralelo (incluyendo estado de cierre del cartel) para que la TV espejo responda al instante.
+  let session, raffle, modo, state;
   try {
-    // modo: "normal", "cadetes" o "nombres". Si el admin lo cambia, la TV se recarga para mostrar la otra ruleta.
-    [raffle, modo] = await Promise.all([getActiveRaffle(), readModo()]);
+    [session, raffle, modo, state] = await Promise.all([
+      getSession(),
+      getActiveRaffle(),
+      readModo(),
+      readWheelState().catch(() => null),
+    ]);
   } catch (e) {
     return NextResponse.json({ error: (e as { message?: string })?.message ?? "Error" }, { status: 503 });
   }
@@ -33,7 +35,7 @@ export async function GET() {
   }
   if (modo === "nombres") {
     try {
-      const [draws, state] = await Promise.all([readNombreDraws(), readWheelState()]);
+      const draws = await readNombreDraws();
       return NextResponse.json({ modo, draws: draws.map((d) => ({ participantId: d.id })), closed: state?.closed ?? null },
         { headers: { "Cache-Control": "no-store" } });
     } catch (e) {
@@ -42,7 +44,7 @@ export async function GET() {
   }
   if (modo === "cadetes") {
     try {
-      const [cedulas, state] = await Promise.all([readCadetDraws(), readWheelState()]);
+      const cedulas = await readCadetDraws();
       return NextResponse.json({ modo, draws: cedulas.map((c) => ({ participantId: cadeteId(c) })), closed: state?.closed ?? null },
         { headers: { "Cache-Control": "no-store" } });
     } catch (e) {
@@ -53,11 +55,8 @@ export async function GET() {
   // En tandas: Supabase entrega como máximo 1000 filas por consulta y la TV debe ver la lista completa.
   const sb = supabaseAdmin();
   try {
-    const [data, state] = await Promise.all([
-      fetchAll<{ participant_id: string }>((from, to) => sb.from("draws").select("participant_id")
-        .eq("raffle_id", raffle.id).order("created_at", { ascending: true }).order("id").range(from, to)),
-      readWheelState(),
-    ]);
+    const data = await fetchAll<{ participant_id: string }>((from, to) => sb.from("draws").select("participant_id")
+      .eq("raffle_id", raffle.id).order("created_at", { ascending: true }).order("id").range(from, to));
     // closed: el último ganador al que el admin le cerró el cartel (la TV cierra el suyo igual).
     return NextResponse.json({ modo, draws: data.map((d) => ({ participantId: d.participant_id })), closed: state?.closed ?? null },
       { headers: { "Cache-Control": "no-store" } });

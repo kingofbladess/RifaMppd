@@ -8,8 +8,13 @@ export default function PresenterControls() {
     const root = document.documentElement;
     let idle: ReturnType<typeof setTimeout> | undefined;
     const sync = () => {
-      if (document.fullscreenElement) root.dataset.presenter = "1";
-      else { delete root.dataset.presenter; delete root.dataset.idle; }
+      if (document.fullscreenElement) {
+        root.dataset.presenter = "1";
+        (document.activeElement as HTMLElement | null)?.blur?.();
+      } else {
+        delete root.dataset.presenter;
+        delete root.dataset.idle;
+      }
     };
     const onMove = () => {
       delete root.dataset.idle;

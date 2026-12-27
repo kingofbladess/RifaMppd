@@ -15,9 +15,10 @@ const LIGHT = new Set(["#d4a017", "#f4efe1"]);
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const SIZE = 1000;
 const TAU = Math.PI * 2;
-const SPIN_MS = 5000;     // duración total del giro (espejo / referencia)
-const DECEL_MS = 4600;    // desaceleración suave tras el arranque instantáneo (0 ms)
-const TURNS = 4;          // vueltas mínimas
+const SPIN_MS = 3600;     // duración del giro en modo TV espejo (sincronizado con el operador)
+const DECEL_MS = 4400;    // desaceleración suave tras el arranque instantáneo (0 ms)
+const TURNS = 4;          // vueltas mínimas en modo normal
+const MIRROR_TURNS = 3;   // vueltas mínimas en modo TV espejo
 const BULBS = 28;
 const KICK: Keyframe[] = [
   { transform: "translateX(-50%) rotate(0)" },
@@ -35,8 +36,8 @@ const PROFILE = (() => {
   let acc = 0;
   for (let i = 1; i <= N; i++) {
     const t = (i / N) * T, u = i / N;
-    const push = Math.min(1, t / .3), ramp = push * push * (3 - 2 * push);
-    acc += ramp * Math.pow(1 - u, 2.5);
+    const push = Math.min(1, t / .2), ramp = push * push * (3 - 2 * push);
+    acc += ramp * Math.pow(1 - u, 2.4);
     out[i] = acc;
   }
   for (let i = 0; i <= N; i++) out[i] /= acc;
@@ -128,7 +129,7 @@ function useSounds() {
 }
 
 // Espejo (usuario TV): no tiene botones; repite en vivo los giros que se hacen desde otra pantalla.
-const MIRROR_POLL_MS = 1000;
+const MIRROR_POLL_MS = 450;
 
 export default function Wheel({ participants: initial, pastWinners = [], digits, canManage = false, mirror = false, modo = "normal", drawIds, otherWinners = [] }: { participants: WheelParticipant[]; pastWinners?: WheelParticipant[]; digits: number; canManage?: boolean; mirror?: boolean; modo?: "normal" | "cadetes" | "nombres"; drawIds?: string[]; otherWinners?: WheelParticipant[] }) {
   const isNames = modo === "nombres";
@@ -484,26 +485,29 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
     if (participants.length) spin();
   }, [queued, showWin, participants]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Espejo: cada 1,5 s pregunta qué sorteos hay. Un sorteo nuevo se gira aquí hasta la misma persona;
-  // si quitaron ganadores o hay inscritos que esta pantalla no tiene, se recarga para quedar igual.
+  // Espejo: consulta rápido qué sorteos hay. Un sorteo nuevo se gira aquí hasta la misma persona;
+  // si quitaron ganadores o cambió el modo, se recarga en cuanto termine cualquier giro en curso.
   useEffect(() => {
     if (!mirror) return;
     let stop = false, timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
       try {
-        const res = await fetch("/api/draw", { cache: "no-store" });
+        const res = await fetch("/api/draw", { cache: "no-store", signal: AbortSignal.timeout(4500) });
         if (res.ok) {
           const { draws, closed, modo: modoAhora } = (await res.json()) as { draws: { participantId: string }[]; closed?: string | null; modo?: string };
-          // El admin cambió entre la ruleta normal y la de cadetes: se recarga para mostrar la otra lista.
-          if (modoAhora && modoAhora !== modo) { if (!busy.current) location.reload(); return; }
+          const modeChanged = !!modoAhora && modoAhora !== modo;
+          if (modeChanged && !busy.current) { location.reload(); return; }
           closedRef.current = closed ?? null;
           const ids = draws.map((d) => d.participantId), now = new Set(ids);
-          if ([...knownDraws.current].some((id) => !now.has(id))) { if (!busy.current) location.reload(); return; }
-          const fresh = ids.filter((id) => !knownDraws.current.has(id));
-          if (fresh.length) { fresh.forEach((id) => knownDraws.current.add(id)); setMirrorQueue((q) => [...q, ...fresh]); }
-          else setClosedTick((t) => t + 1); // revisa si el admin cerró el cartel del ganador actual
+          const drawsRemoved = [...knownDraws.current].some((id) => !now.has(id));
+          if (drawsRemoved && !busy.current) { location.reload(); return; }
+          if (!modeChanged && !drawsRemoved) {
+            const fresh = ids.filter((id) => !knownDraws.current.has(id));
+            if (fresh.length) { fresh.forEach((id) => knownDraws.current.add(id)); setMirrorQueue((q) => [...q, ...fresh]); }
+            else setClosedTick((t) => t + 1); // revisa si el admin cerró el cartel del ganador actual
+          }
         }
-      } catch { /* sin red: se reintenta en el siguiente ciclo */ }
+      } catch { /* sin red o timeout: se reintenta en el siguiente ciclo sin congelar la TV */ }
       if (!stop) timer = setTimeout(tick, MIRROR_POLL_MS);
     };
     timer = setTimeout(tick, MIRROR_POLL_MS);
@@ -557,6 +561,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
     let lastTick = 0, lastBlink = 0, lastPeg = -1;
     let preSpinRunning = false;
     let preTurns = 0;
+    let preT0 = 0;
     const stopPreSpin = () => {
       preSpinRunning = false;
       cancelAnimationFrame(rafRef.current);
@@ -567,7 +572,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       if (!winnerId) {
         // Arranque instantáneo (0 ms): la ruleta empieza a girar de inmediato mientras el servidor confirma el ganador.
         const preStart = rotation.current;
-        const preT0 = performance.now();
+        preT0 = performance.now();
         let preLast = preT0, preCardAt = 0;
         preSpinRunning = true;
         const preFrame = (now: number) => {
@@ -637,8 +642,9 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       if (idx < 0) throw new Error("El ganador no está en la ruleta. Recarga la página.");
       const start = rotation.current;
       const isLiveSpin = !mirrored;
-      const durMs = isLiveSpin ? DECEL_MS : SPIN_MS;
-      const minTurns = isLiveSpin ? Math.max(3, TURNS - Math.floor(preTurns)) : TURNS;
+      const preElapsedMs = preT0 ? performance.now() - preT0 : 0;
+      const durMs = isLiveSpin ? Math.max(2600, DECEL_MS - Math.min(1800, preElapsedMs)) : SPIN_MS;
+      const minTurns = isLiveSpin ? Math.max(2, TURNS - Math.floor(preTurns)) : MIRROR_TURNS;
       // Ángulo final: centro del segmento ganador bajo el puntero (arriba), con un pequeño desvío aleatorio
       const jitter = (Math.random() - 0.5) * seg * 0.6;
       let target = -Math.PI / 2 - (idx + 0.5) * seg + jitter;
@@ -711,7 +717,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       const w = participants[idx];
       setWinner(w);
       setHistory((h) => [w, ...h]);
-      winTimer.current = setTimeout(() => { if (mountedRef.current) setShowWin(true); }, 400);
+      winTimer.current = setTimeout(() => { if (mountedRef.current) setShowWin(true); }, mirrored ? 300 : 350);
     } catch (e) {
       stopPreSpin();
       if (mountedRef.current) {
