@@ -70,10 +70,11 @@ export async function GET() {
 // La ruleta del navegador solo anima hasta el resultado.
 export async function POST(req: Request) {
   // Lecturas iniciales en paralelo para responder lo más rápido posible.
-  const [session, body, modo] = await Promise.all([
+  const [session, body, modo, raffle] = await Promise.all([
     getSession(),
     req.json().catch(() => null) as Promise<{ ids?: unknown; modo?: unknown } | null>,
     readModo().catch(() => null),
+    getActiveRaffle().catch(() => undefined),
   ]);
   const isAdmin = session?.role === "admin";
   const isNombres = session?.role === "nombres";
@@ -86,14 +87,16 @@ export async function POST(req: Request) {
   }
   // Siempre responde JSON (nunca una página de error), para que la ruleta sepa qué pasó y no se quede pegada.
   try {
-    return await drawWinner(body, modo, session);
+    return await drawWinner(body, modo, session, raffle);
   } catch (e) {
     console.error("draw", e);
     return NextResponse.json({ error: (e as { message?: string })?.message ?? "Error al sortear" }, { status: 500 });
   }
 }
 
-async function drawWinner(body: { ids?: unknown; modo?: unknown } | null, modo: "normal" | "cadetes" | "nombres", session: Session) {
+type ActiveRaffle = Awaited<ReturnType<typeof getActiveRaffle>>;
+
+async function drawWinner(body: { ids?: unknown; modo?: unknown } | null, modo: "normal" | "cadetes" | "nombres", session: Session, raffle: ActiveRaffle | undefined) {
   // La pantalla manda quiénes tiene en su ruleta: así nunca sale alguien inscrito después de abrirla
   // (no estaría dibujado y el sorteo quedaría guardado sin verse).
   const onScreen = Array.isArray(body?.ids) ? new Set(body.ids.map(String)) : null;
@@ -102,28 +105,30 @@ async function drawWinner(body: { ids?: unknown; modo?: unknown } | null, modo: 
   if (typeof body?.modo === "string" && body.modo !== modo)
     return NextResponse.json({ error: "La lista de la ruleta cambió. Recarga la página." }, { status: 409 });
   if (modo === "nombres") return drawNombre(onScreen, session);
-  if (modo === "cadetes") return drawCadet(onScreen);
-  const raffle = await getActiveRaffle();
+  if (modo === "cadetes") return drawCadet(onScreen, raffle ?? null);
+  if (raffle === undefined) return NextResponse.json({ error: "No se pudo leer la rifa activa" }, { status: 503 });
   if (!raffle) return NextResponse.json({ error: "No hay rifa activa" }, { status: 409 });
   const sb = supabaseAdmin();
 
-  const eligibility = await readEligibilityList(raffle.id);
-  if (!eligibility?.document_numbers.length) return NextResponse.json({ error: "Carga primero la lista de participantes de la rifa en el panel del administrador." }, { status: 409 });
-
-  let participants: { id: string; rank: string | null; document_number: string }[], prev: { participant_id: string }[];
+  let eligibility: Awaited<ReturnType<typeof readEligibilityList>>;
+  let participants: { id: string; rank: string | null; document_number: string }[];
+  let prev: { participant_id: string }[];
+  let excluido: Awaited<ReturnType<typeof excluidosRuletaNormal>>;
   try {
-    [participants, prev] = await Promise.all([
+    [eligibility, participants, prev, excluido] = await Promise.all([
+      readEligibilityList(raffle.id),
       fetchAll<{ id: string; rank: string | null; document_number: string }>((from, to) => sb.from("participants").select("id, rank, document_number").eq("raffle_id", raffle.id).order("id").range(from, to)),
       fetchAll<{ participant_id: string }>((from, to) => sb.from("draws").select("participant_id").eq("raffle_id", raffle.id).order("id").range(from, to)),
+      excluidosRuletaNormal(),
     ]);
   } catch (e) {
     return NextResponse.json({ error: (e as { message?: string }).message ?? "Error al leer participantes" }, { status: 500 });
   }
+  if (!eligibility?.document_numbers.length) return NextResponse.json({ error: "Carga primero la lista de participantes de la rifa en el panel del administrador." }, { status: 409 });
 
   const won = new Set(prev.map((d) => d.participant_id));
   // Cada ruleta tiene sus propios participantes: los de la lista de cadetes no participan en la normal
   // (salvo un colado registrado con grado militar, que no entra en la de cadetes).
-  const excluido = await excluidosRuletaNormal();
   const available = eligibleRafflePool(participants, eligibility.document_numbers, won)
     .filter((p) => !excluido(p.document_number, p.rank));
   if (!available.length) return NextResponse.json({ error: "No quedan participantes de la lista registrados y sin premio." }, { status: 409 });
@@ -133,6 +138,7 @@ async function drawWinner(body: { ids?: unknown; modo?: unknown } | null, modo: 
   // Si dos pantallas sortean a la vez y sale la misma persona, la base lo rechaza (índice único) y se elige otra.
   const pick = () => elegirGanador(pool, randomInt);
   let winner = pick(), draw = null;
+  let transientRetried = false;
   // Si el pool queda vacío no hay candidatos elegibles para sortear.
   if (!winner) return NextResponse.json({ error: "No quedan participantes que puedan ganar" }, { status: 409 });
   for (let attempt = 0; attempt < 5 && winner; attempt++) {
@@ -146,6 +152,7 @@ async function drawWinner(body: { ids?: unknown; modo?: unknown } | null, modo: 
       const { data: saved } = await sb.from("draws").select("id, created_at")
         .eq("raffle_id", raffle.id).eq("participant_id", winner.id).maybeSingle();
       if (saved) { draw = saved; break; }
+      if (!transientRetried) { transientRetried = true; continue; }
       return NextResponse.json({ error: e2.message }, { status: 500 });
     }
     pool.splice(pool.indexOf(winner), 1);
@@ -157,8 +164,7 @@ async function drawWinner(body: { ids?: unknown; modo?: unknown } | null, modo: 
 }
 
 // Ruleta de cadetes: misma probabilidad para todos los cadetes registrados que no han ganado (sin regla por grado).
-async function drawCadet(onScreen: Set<string> | null) {
-  const raffle = await getActiveRaffle();
+async function drawCadet(onScreen: Set<string> | null, raffle: ActiveRaffle) {
   const [{ lista, registrados }, ganados] = await Promise.all([cadetesRegistrados(raffle?.id ?? null), readCadetDraws()]);
   if (!lista.length) return NextResponse.json({ error: "Carga primero la lista de participantes en el panel del administrador." }, { status: 409 });
   if (!registrados.length) return NextResponse.json({ error: "Ningún participante de la lista se ha registrado todavía." }, { status: 409 });

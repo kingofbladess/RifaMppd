@@ -15,8 +15,9 @@ const LIGHT = new Set(["#d4a017", "#f4efe1"]);
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const SIZE = 1000;
 const TAU = Math.PI * 2;
-const SPIN_MS = 10000;     // duración total del giro
-const TURNS = 5;          // vueltas mínimas
+const SPIN_MS = 5000;     // duración total del giro (espejo / referencia)
+const DECEL_MS = 4600;    // desaceleración suave tras el arranque instantáneo (0 ms)
+const TURNS = 4;          // vueltas mínimas
 const BULBS = 28;
 const KICK: Keyframe[] = [
   { transform: "translateX(-50%) rotate(0)" },
@@ -27,16 +28,15 @@ const WIND_UP = 0.07;      // fracción del giro con el pequeño impulso hacia a
 // Debe coincidir con la regla CSS que apila la ruleta y el recuadro (celular vertical)
 const STACKED_MQ = "(max-width: 900px) and (max-aspect-ratio: 4/3)";
 
-// Perfil de una ruleta real: un empujón inicial (0,7 s) y luego la fricción la frena sin parar,
-// con velocidad que cae como (1-u)³: cada vuelta es más lenta que la anterior hasta detenerse.
+// Perfil de una ruleta real: empujón rápido (0,3 s) y frenado suave sin arrastrarse al final.
 // Se integra numéricamente y se normaliza a 0..1 para caer exacto en el ganador.
 const PROFILE = (() => {
   const N = 2000, T = SPIN_MS / 1000, out = new Float64Array(N + 1);
   let acc = 0;
   for (let i = 1; i <= N; i++) {
     const t = (i / N) * T, u = i / N;
-    const push = Math.min(1, t / .7), ramp = push * push * (3 - 2 * push);
-    acc += ramp * Math.pow(1 - u, 3);
+    const push = Math.min(1, t / .3), ramp = push * push * (3 - 2 * push);
+    acc += ramp * Math.pow(1 - u, 2.5);
     out[i] = acc;
   }
   for (let i = 0; i <= N; i++) out[i] /= acc;
@@ -78,29 +78,44 @@ function spinProgress(u: number) {
   return i >= PROFILE.length - 1 ? 1 : PROFILE[i] + (PROFILE[i + 1] - PROFILE[i]) * f;
 }
 
+function decelProgress(u: number) {
+  const clamped = Math.min(1, Math.max(0, u));
+  return 1 - Math.pow(1 - clamped, 2.7);
+}
+
 // Sonido generado con Web Audio (sin archivos): "tic" al pasar cada porción. Los fuegos artificiales van sin sonido.
 function useSounds() {
   const ctxRef = useRef<AudioContext | null>(null);
   const outRef = useRef<AudioNode | null>(null);
   const audio = () => {
-    if (!ctxRef.current) {
-      const ac = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-      // Un compresor evita que los "tic" seguidos saturen los parlantes.
-      const comp = ac.createDynamicsCompressor();
-      comp.threshold.value = -14; comp.ratio.value = 6;
-      comp.connect(ac.destination);
-      ctxRef.current = ac; outRef.current = comp;
+    try {
+      if (!ctxRef.current) {
+        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!Ctx) return null;
+        const ac = new Ctx();
+        // Un compresor evita que los "tic" seguidos saturen los parlantes.
+        const comp = ac.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.ratio.value = 6;
+        comp.connect(ac.destination);
+        ctxRef.current = ac; outRef.current = comp;
+      }
+      if (ctxRef.current.state === "suspended") ctxRef.current.resume().catch(() => {}); // sin un clic previo el navegador no deja sonar
+      return ctxRef.current;
+    } catch {
+      return null;
     }
-    if (ctxRef.current.state === "suspended") ctxRef.current.resume().catch(() => {}); // sin un clic previo el navegador no deja sonar
-    return ctxRef.current;
   };
   const tone = (freq: number, at: number, dur: number, type: OscillatorType, vol: number) => {
-    const ac = audio(), o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, ac.currentTime + at);
-    g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + at + dur);
-    o.connect(g).connect(outRef.current!);
-    o.start(ac.currentTime + at); o.stop(ac.currentTime + at + dur + .02);
+    try {
+      const ac = audio();
+      if (!ac || !outRef.current) return;
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, ac.currentTime + at);
+      g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + at + dur);
+      o.connect(g).connect(outRef.current);
+      o.start(ac.currentTime + at); o.stop(ac.currentTime + at + dur + .02);
+    } catch { /* audio bloqueado: nunca detiene el giro */ }
   };
   return {
     unlock: () => { audio(); },
@@ -113,7 +128,7 @@ function useSounds() {
 }
 
 // Espejo (usuario TV): no tiene botones; repite en vivo los giros que se hacen desde otra pantalla.
-const MIRROR_POLL_MS = 1500;
+const MIRROR_POLL_MS = 1000;
 
 export default function Wheel({ participants: initial, pastWinners = [], digits, canManage = false, mirror = false, modo = "normal", drawIds, otherWinners = [] }: { participants: WheelParticipant[]; pastWinners?: WheelParticipant[]; digits: number; canManage?: boolean; mirror?: boolean; modo?: "normal" | "cadetes" | "nombres"; drawIds?: string[]; otherWinners?: WheelParticipant[] }) {
   const isNames = modo === "nombres";
@@ -158,6 +173,17 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
   const closedRef = useRef<string | null>(null); // último cartel que cerró el admin (espejo)
   const [closedTick, setClosedTick] = useState(0);
   const winTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); // espera antes del cartel de ganador
+  const mountedRef = useRef(true);
+  const rafRef = useRef(0);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cancelAnimationFrame(rafRef.current);
+      clearTimeout(winTimer.current);
+      pausePhotoPreload(false);
+    };
+  }, []);
 
   // Solo admin: quitar un ganador (vuelve a la ruleta) o todos, para repetir pruebas.
   const removeWinner = useCallback(async (w: WheelParticipant | null) => {
@@ -171,10 +197,18 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "No se pudo quitar el ganador");
-      const back = w ? [w] : history.filter((p) => !otherIds.current.has(p.id));
-      const ids = new Set(back.map((p) => p.id));
+      const targets = w ? [w] : history.filter((p) => !otherIds.current.has(p.id));
+      const ids = new Set(targets.map((p) => p.id));
+      const back = targets.filter((p) => !otherIds.current.has(p.id));
+      ids.forEach((id) => {
+        otherIds.current.delete(id);
+        knownDraws.current.delete(id);
+      });
       setHistory((h) => h.filter((p) => !ids.has(p.id)));
-      setParticipants((list) => [...list.filter((p) => !ids.has(p.id)), ...back].sort((a, b) => a.number - b.number));
+      if (back.length) {
+        const backIds = new Set(back.map((p) => p.id));
+        setParticipants((list) => [...list.filter((p) => !backIds.has(p.id)), ...back].sort((a, b) => a.number - b.number));
+      }
       setWinner((cur) => (cur && ids.has(cur.id) ? null : cur));
       clearTimeout(winTimer.current);
       setShowWin(false);
@@ -200,6 +234,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
   const label = (p: WheelParticipant) => p.cedula || pad(p.number);
 
   const indexAtPointer = useCallback((r: number) => {
+    if (!n) return 0;
     const a = (((-Math.PI / 2 - r) % TAU) + TAU) % TAU;
     return Math.floor(a / seg) % n;
   }, [seg, n]);
@@ -368,7 +403,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
   const keySpin = useRef<() => void>(() => {});
   keySpin.current = () => {
     if (spinning || mirror) return;
-    if (showWin) { closeWin(); setQueued(true); } else spin();
+    if (winner) { closeWin(); setQueued(true); } else spin();
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -444,7 +479,9 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
 
   // "Girar otra vez": espera a que el ganador salga de la ruleta y luego gira con la lista nueva.
   useEffect(() => {
-    if (queued && !showWin) { setQueued(false); spin(); }
+    if (!queued || showWin) return;
+    setQueued(false);
+    if (participants.length) spin();
   }, [queued, showWin, participants]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Espejo: cada 1,5 s pregunta qué sorteos hay. Un sorteo nuevo se gira aquí hasta la misma persona;
@@ -507,19 +544,71 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
     sounds.unlock();
     setError(null);
     setPhotoNotice(null);
-    if (!isNames) {
-      setPhotoProgress({ ready: 0, total: 0 });
-      pausePhotoPreload(true); // la red queda libre para el sorteo y las fotos de este giro
-    }
-    setCurrent(null);
+    setPhotoProgress(null);
+    if (!isNames) pausePhotoPreload(true); // la red queda libre para el sorteo y las fotos de este giro
+    setCurrent(participants[indexAtPointer(rotation.current)] ?? null);
     setWinner(null);
     setShowWin(false);
     setSpinning(true);
     setFetching(!mirrored);
     highlight.current = -1;
+
+    const PEGS = Math.min(n, 32), pegArc = TAU / PEGS;
+    let lastTick = 0, lastBlink = 0, lastPeg = -1;
+    let preSpinRunning = false;
+    let preTurns = 0;
+    const stopPreSpin = () => {
+      preSpinRunning = false;
+      cancelAnimationFrame(rafRef.current);
+    };
+
     try {
       let winnerId = mirrored;
       if (!winnerId) {
+        // Arranque instantáneo (0 ms): la ruleta empieza a girar de inmediato mientras el servidor confirma el ganador.
+        const preStart = rotation.current;
+        const preT0 = performance.now();
+        let preLast = preT0, preCardAt = 0;
+        preSpinRunning = true;
+        const preFrame = (now: number) => {
+          if (!preSpinRunning || !mountedRef.current) return;
+          const dtMs = now - preT0;
+          const stepSec = Math.min(0.05, Math.max(0, (now - preLast) / 1000));
+          preLast = now;
+          let speed = 1.6;
+          if (dtMs < 140) {
+            rotation.current = preStart - 0.14 * Math.sin((Math.PI * dtMs) / 140);
+          } else {
+            const ramp = Math.min(1, (dtMs - 140) / 280);
+            const omega = 9.0 * (ramp * ramp * (3 - 2 * ramp));
+            rotation.current += omega * stepSec;
+            speed = Math.max(0.8, omega / 3.5);
+          }
+          preTurns = Math.max(0, (rotation.current - preStart) / TAU);
+          if (now - lastBlink > 160 && boxRef.current) {
+            lastBlink = now;
+            boxRef.current.style.setProperty("--blink", `${Math.min(1, Math.max(.12, .25 / Math.max(speed, .01)))}s`);
+            boxRef.current.style.setProperty("--glow", `${Math.min(1, speed / 2.2).toFixed(2)}`);
+          }
+          draw();
+          if (now - preCardAt >= CARD_INTERVAL_MS) {
+            preCardAt = now;
+            cardRef.current?.style.setProperty("--flip", "80ms");
+            setCurrent(participants[indexAtPointer(rotation.current)]);
+          }
+          const peg = Math.floor((((-Math.PI / 2 - rotation.current) % TAU) + TAU) % TAU / pegArc);
+          if (peg !== lastPeg) {
+            lastPeg = peg;
+            if (now - lastTick > 60) {
+              lastTick = now;
+              sounds.tick(speed);
+              pointerRef.current?.animate(KICK, { duration: 110, easing: "ease-out" });
+            }
+          }
+          rafRef.current = requestAnimationFrame(preFrame);
+        };
+        rafRef.current = requestAnimationFrame(preFrame);
+
         // Si la red se cuelga, a los 20 s se avisa y el botón vuelve a quedar listo (nunca "Girando…" para siempre).
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 20000);
@@ -537,60 +626,60 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
         else if (res?.status === 409) throw new Error(json.error ?? "No se pudo sortear"); // respuesta clara: no hubo sorteo
         else {
           // La respuesta se perdió o hubo un error: puede que el ganador SÍ haya quedado guardado.
-          // Se pregunta el último sorteo; si es alguien de esta ruleta que aún no salió, se muestra igual
-          // (nunca queda un ganador guardado que nadie vio).
           winnerId = (await lastSavedDraw()) ?? undefined;
           if (!winnerId) throw new Error(res ? `${json.error ?? "No se pudo sortear"}. Vuelve a girar.` : "Sin conexión con el servidor. Revisa el internet y vuelve a girar.");
         }
       }
+      if (!mountedRef.current) return;
+      stopPreSpin();
       setFetching(false);
       const idx = participants.findIndex((p) => p.id === winnerId);
       if (idx < 0) throw new Error("El ganador no está en la ruleta. Recarga la página.");
       const start = rotation.current;
+      const isLiveSpin = !mirrored;
+      const durMs = isLiveSpin ? DECEL_MS : SPIN_MS;
+      const minTurns = isLiveSpin ? Math.max(3, TURNS - Math.floor(preTurns)) : TURNS;
       // Ángulo final: centro del segmento ganador bajo el puntero (arriba), con un pequeño desvío aleatorio
       const jitter = (Math.random() - 0.5) * seg * 0.6;
       let target = -Math.PI / 2 - (idx + 0.5) * seg + jitter;
-      const minEnd = start + TAU * TURNS;
+      const minEnd = start + TAU * minTurns;
       target += Math.ceil((minEnd - target) / TAU) * TAU;
 
-      // La tarjeta tiene una secuencia fija de 100 ms, independiente de los cuadros que logre la TV.
-      // Sus retratos ya vienen precargados; si falta alguno se espera como mucho 2,5 s y el resto aparece
-      // en cuanto llega (antes, iniciales). El sorteo y el ángulo final no se modifican.
-      const cardPlan = Array.from({ length: Math.ceil(SPIN_MS / CARD_INTERVAL_MS) + 1 }, (_, step) => {
-        const t = Math.min(1, step * CARD_INTERVAL_MS / SPIN_MS);
-        const wind = t < WIND_UP ? -.16 * Math.sin(Math.PI * t / WIND_UP) : 0;
-        return participants[indexAtPointer(start + (target - start) * spinProgress(t) + wind)];
+      // Secuencia fija de 100 ms; sin espera bloqueante de fotos (waitMs = 0) para mantener fluidez total.
+      const cardPlan = Array.from({ length: Math.ceil(durMs / CARD_INTERVAL_MS) + 1 }, (_, step) => {
+        const t = Math.min(1, step * CARD_INTERVAL_MS / durMs);
+        const prog = isLiveSpin ? decelProgress(t) : spinProgress(t);
+        const wind = !isLiveSpin && t < WIND_UP ? -.16 * Math.sin(Math.PI * t / WIND_UP) : 0;
+        return participants[indexAtPointer(start + (target - start) * prog + wind)];
       });
       cardPlan[cardPlan.length - 1] = participants[idx];
       if (!isNames) {
-        let preparing = true;
-        const result = prepareSpinPhotos([participants[idx], ...cardPlan].flatMap((p) => p.photoUrl ? [p.photoUrl] : []),
-          (ready, total) => { if (preparing) setPhotoProgress({ ready, total }); });
+        const result = prepareSpinPhotos(
+          [participants[idx], ...cardPlan].flatMap((p) => p.photoUrl ? [p.photoUrl] : []),
+          () => {},
+          0,
+        );
         spinPhotos.current = result.photos;
-        await result.ready;
-        preparing = false;
         void result.done.then(() => {
+          if (!mountedRef.current) return;
           const missing = new Set(cardPlan.filter((p) => !p.photoUrl || !result.photos.has(p.photoUrl)).map((p) => p.id)).size;
           if (missing) setPhotoNotice(`${missing} participante${missing === 1 ? "" : "s"} de la secuencia sin foto disponible; se mostraron sus iniciales.`);
         });
-        setPhotoProgress(null);
       }
       setCurrent(cardPlan[0]);
 
       const t0 = performance.now();
-      let lastCard = -1, lastTick = 0, lastBlink = 0, lastPeg = -1;
-      // El sonido sale de "clavos" fijos en el borde, como en una ruleta real: siempre los mismos (máx. 32)
-      // aunque haya miles de personas. Así no suena como metralleta y los tics se espacian al frenar.
-      const PEGS = Math.min(n, 32), pegArc = TAU / PEGS;
+      let lastCard = -1;
       await new Promise<void>((done) => {
         const frame = (now: number) => {
-          const t = Math.min(1, (now - t0) / SPIN_MS);
-          // Antes de arrancar la ruleta retrocede un poquito, como cuando alguien la toma para impulsarla
-          const wind = t < WIND_UP ? -.16 * Math.sin(Math.PI * t / WIND_UP) : 0;
-          rotation.current = start + (target - start) * spinProgress(t) + wind;
-          const speed = (spinProgress(t + .01) - spinProgress(t)) / .01; // 1 = velocidad media del giro
-          // Los foquitos parpadean al ritmo de la velocidad de la ruleta
-          if (now - lastBlink > 200 && boxRef.current) {
+          if (!mountedRef.current) { done(); return; }
+          const t = Math.min(1, (now - t0) / durMs);
+          const prog = isLiveSpin ? decelProgress(t) : spinProgress(t);
+          const wind = !isLiveSpin && t < WIND_UP ? -.16 * Math.sin(Math.PI * t / WIND_UP) : 0;
+          rotation.current = start + (target - start) * prog + wind;
+          const progNext = isLiveSpin ? decelProgress(t + .01) : spinProgress(t + .01);
+          const speed = (progNext - prog) / .01;
+          if (now - lastBlink > 160 && boxRef.current) {
             lastBlink = now;
             boxRef.current.style.setProperty("--blink", `${Math.min(1, Math.max(.12, .25 / Math.max(speed, .01)))}s`);
             boxRef.current.style.setProperty("--glow", `${Math.min(1, speed / 2.5).toFixed(2)}`);
@@ -605,40 +694,53 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
           const peg = Math.floor((((-Math.PI / 2 - rotation.current) % TAU) + TAU) % TAU / pegArc);
           if (peg !== lastPeg) {
             lastPeg = peg;
-            // Como mucho ~16 tics por segundo en el arranque; al frenar suena cada clavo.
             if (now - lastTick > 60) {
               lastTick = now;
               sounds.tick(speed);
-              // Web Animations: reinicia el golpecito sin forzar al navegador a recalcular la página
-              pointerRef.current?.animate(KICK, { duration: 120, easing: "ease-out" });
+              pointerRef.current?.animate(KICK, { duration: 110, easing: "ease-out" });
             }
           }
-          if (t < 1) requestAnimationFrame(frame); else done();
+          if (t < 1) rafRef.current = requestAnimationFrame(frame); else done();
         };
-        requestAnimationFrame(frame);
+        rafRef.current = requestAnimationFrame(frame);
       });
+      if (!mountedRef.current) return;
       boxRef.current?.style.setProperty("--glow", "0");
       highlight.current = idx;
       draw();
       const w = participants[idx];
       setWinner(w);
       setHistory((h) => [w, ...h]);
-      winTimer.current = setTimeout(() => setShowWin(true), 1100); // un instante para ver la porción ganadora iluminada
+      winTimer.current = setTimeout(() => { if (mountedRef.current) setShowWin(true); }, 400);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error");
+      stopPreSpin();
+      if (mountedRef.current) {
+        if (n) {
+          const i = indexAtPointer(rotation.current);
+          rotation.current = -Math.PI / 2 - (i + 0.5) * seg;
+          setCurrent(participants[i]);
+          draw();
+        }
+        boxRef.current?.style.setProperty("--glow", "0");
+        setError(e instanceof Error ? e.message : "Error");
+      }
     } finally {
+      stopPreSpin();
       busy.current = false;
       pausePhotoPreload(false);
-      setPhotoProgress(null);
-      setFetching(false);
-      setSpinning(false);
+      if (mountedRef.current) {
+        setPhotoProgress(null);
+        setFetching(false);
+        setSpinning(false);
+      }
     }
   }
 
   async function lastSavedDraw(): Promise<string | null> {
     try {
       const r = await fetch("/api/draw", { cache: "no-store", signal: AbortSignal.timeout(6000) });
-      const { draws } = (await r.json()) as { draws?: { participantId: string }[] };
+      const { draws, modo: modoAhora } = (await r.json()) as { draws?: { participantId: string }[]; modo?: string };
+      if (modoAhora && modoAhora !== modo) return null;
       const last = draws?.at(-1)?.participantId;
       const won = new Set(history.map((h) => h.id));
       return last && participants.some((p) => p.id === last) && !won.has(last) ? last : null;
@@ -788,8 +890,8 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
             <div className="xmas-rank">{modo === "cadetes" ? (winner && !spinning ? winner.rank || "Cadete" : "\u00a0") : shown ? shown.rank || "Civil" : "\u00a0"}</div>
           </>
         )}
-        <button className="btn xmas-btn" onClick={() => spin()} disabled={spinning || (!!winner && !showWin)}>
-          {fetching ? <><span className="spinner" /> Iniciando giro…</> : photoProgress ? <><span className="spinner" /> Preparando fotos…</> : spinning ? "Girando…" : "🎁 Girar ruleta"}
+        <button className="btn xmas-btn" onClick={() => { if (winner && !spinning) { closeWin(); setQueued(true); } else { spin(); } }} disabled={spinning}>
+          {spinning ? <><span className="spinner" /> Girando…</> : "🎁 Girar ruleta"}
         </button>
         {photoProgress && <p className="small photo-prep" role="status">{photoProgress.total ? `${photoProgress.ready} / ${photoProgress.total} fotos revisadas` : "Consultando el sorteo…"}</p>}
         {photoNotice && <p className="small photo-prep" role="status">{photoNotice}</p>}
