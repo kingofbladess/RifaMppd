@@ -41,16 +41,16 @@ export async function POST(req: Request) {
   const full_name = String(form.get("full_name") ?? "").trim();
   const password = String(form.get("password") ?? "");
   const rawRole = String(form.get("role") ?? "");
-  const role = rawRole === "admin" ? "admin" : rawRole === "tv" ? "tv" : rawRole === "nombres" ? "nombres" : "operator";
+  const role = rawRole === "admin" ? "admin" : rawRole === "tv" ? "tv" : rawRole === "nombres" ? "nombres" : rawRole === "ruleta" ? "ruleta" : "operator";
   if (!/^[a-z0-9._-]{3,32}$/.test(username) || username === "admin") return back("error=Usuario+inválido");
   if (full_name.length < 3) return back("error=Nombre+requerido");
   if (password.length < 8) return back("error=La+contraseña+debe+tener+al+menos+8+caracteres");
 
-  if (role === "nombres") {
+  if (role === "nombres" || role === "ruleta") {
     const { data: existing } = await sb.from("app_users").select("id").eq("username", username).maybeSingle();
     if (existing) return back("error=Ese+usuario+ya+existe");
     try {
-      await createNombreUser({ username, full_name, password_hash: hashPassword(password) });
+      await createNombreUser({ username, full_name, password_hash: hashPassword(password), role });
       return back("ok=1");
     } catch (e) {
       return back(`error=${encodeURIComponent(e instanceof Error ? e.message : "No se pudo crear")}`);

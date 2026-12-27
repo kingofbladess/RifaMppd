@@ -11,11 +11,12 @@ export async function GET(req: Request) {
   const session = await getSession();
   const isAdmin = session?.role === "admin";
   const isNombres = session?.role === "nombres" && (await isSessionUserActive(session));
-  if (!session || (!isAdmin && !isNombres)) {
+  const isRuleta = session?.role === "ruleta" && (await isSessionUserActive(session));
+  if (!session || (!isAdmin && !isNombres && !isRuleta)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
-  const modulo = isNombres ? "nombres" : (new URL(req.url).searchParams.get("modulo") ?? "").toLowerCase();
+  const modulo = isNombres ? "nombres" : isRuleta ? "principal" : (new URL(req.url).searchParams.get("modulo") ?? "").toLowerCase();
   const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
   if (modulo === "nombres") {

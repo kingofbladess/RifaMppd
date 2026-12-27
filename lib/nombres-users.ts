@@ -8,10 +8,10 @@ import type { Session } from "@/lib/session";
 const USERS_PATH = "_nombres/usuarios.json";
 
 export type NombreUser = {
-  id: string; // "nom-user-<uuid>"
+  id: string; // "nom-user-<uuid>" o "rul-user-<uuid>"
   username: string;
   full_name: string;
-  role: "nombres";
+  role: "nombres" | "ruleta";
   password_hash: string;
   is_active: boolean;
   created_at: string;
@@ -19,7 +19,7 @@ export type NombreUser = {
 
 type UsersFile = { users: NombreUser[] };
 
-export const isNombreUserId = (id: string) => id.startsWith("nom-user-");
+export const isNombreUserId = (id: string) => id.startsWith("nom-user-") || id.startsWith("rul-user-");
 
 export async function readNombreUsers(): Promise<NombreUser[]> {
   return (await readStorageJson<UsersFile>(USERS_PATH))?.users ?? [];
@@ -40,17 +40,19 @@ export async function createNombreUser(data: {
   username: string;
   full_name: string;
   password_hash: string;
+  role?: "nombres" | "ruleta";
 }): Promise<NombreUser> {
+  const role = data.role === "ruleta" ? "ruleta" : "nombres";
   const username = data.username.trim().toLowerCase();
   const users = await readNombreUsers();
   if (users.some((u) => u.username === username)) {
     throw new Error("Ese usuario ya existe");
   }
   const user: NombreUser = {
-    id: `nom-user-${randomUUID()}`,
+    id: `${role === "ruleta" ? "rul-user-" : "nom-user-"}${randomUUID()}`,
     username,
     full_name: data.full_name.trim(),
-    role: "nombres",
+    role,
     password_hash: data.password_hash,
     is_active: true,
     created_at: new Date().toISOString(),

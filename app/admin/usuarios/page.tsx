@@ -36,6 +36,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
             <select name="role" defaultValue="operator">
               <option value="operator">Operador (solo registra)</option>
               <option value="tv">Pantalla (TV): solo la ruleta</option>
+              <option value="ruleta">Operador de ruleta principal (girar + ganadores)</option>
               <option value="nombres">Solo nombres (ruleta + control)</option>
               <option value="admin">Administrador</option>
             </select>
@@ -54,7 +55,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
               <tr key={u.id}>
                 <td>{u.full_name}</td>
                 <td><code>{u.username}</code></td>
-                <td>{u.role === "admin" ? "Administrador" : u.role === "tv" ? "Pantalla (TV)" : u.role === "nombres" ? "Solo nombres (ruleta + control)" : "Operador"}</td>
+                <td>{u.role === "admin" ? "Administrador" : u.role === "tv" ? "Pantalla (TV)" : u.role === "ruleta" ? "Ruleta principal (girar + ganadores)" : u.role === "nombres" ? "Solo nombres (ruleta + control)" : "Operador"}</td>
                 <td><span className={`badge ${u.is_active ? "on" : ""}`}>{u.is_active ? "Activo" : "Inactivo"}</span></td>
                 <td>
                   <form method="post" action="/api/admin/users" style={{ display: "flex", gap: 6 }}>

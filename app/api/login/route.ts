@@ -43,7 +43,7 @@ export async function POST(req: Request) {
       } else if (!data) {
         const nu = await findNombreUserByUsername(username).catch(() => null);
         if (nu?.is_active && verifyPassword(password, nu.password_hash)) {
-          user = { uid: nu.id, name: nu.full_name, role: "nombres" };
+          user = { uid: nu.id, name: nu.full_name, role: nu.role };
         }
       }
     } catch (e) {

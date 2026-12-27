@@ -2,10 +2,10 @@
 export const SESSION_COOKIE = "rifa_session";
 export const sessionMaxAge = 60 * 60 * 12; // 12 horas (una jornada de registro)
 
-export type Role = "admin" | "operator" | "tv" | "nombres";
+export type Role = "admin" | "operator" | "tv" | "nombres" | "ruleta";
 
-// Página de inicio de cada rol: el operador registra, la pantalla de TV y el rol solo nombres van a la ruleta.
-export const homeFor = (role: Role) => (role === "admin" ? "/admin" : role === "tv" || role === "nombres" ? "/ruleta" : "/registro");
+// Página de inicio de cada rol: el operador registra, la pantalla de TV, solo nombres y ruleta van a la ruleta.
+export const homeFor = (role: Role) => (role === "admin" ? "/admin" : role === "tv" || role === "nombres" || role === "ruleta" ? "/ruleta" : "/registro");
 export type Session = { uid: string; name: string; role: Role; exp: number };
 
 const enc = new TextEncoder();

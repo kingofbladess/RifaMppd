@@ -5,11 +5,13 @@ import { SESSION_COOKIE, readSessionToken, homeFor, type Role } from "@/lib/sess
 const ADMIN_ONLY = ["/admin", "/ruleta", "/api/draw", "/api/admin"];
 const TV_ONLY = ["/ruleta", "/api/draw"];
 const NOMBRES_ALLOWED = ["/ruleta", "/admin/nombres", "/admin/ganadores", "/api/draw", "/api/admin/draws", "/api/admin/nombres", "/api/admin/ganadores"];
+const RULETA_ALLOWED = ["/ruleta", "/admin/ganadores", "/api/draw", "/api/admin/draws", "/api/admin/ganadores"];
 const under = (pathname: string, list: string[]) => list.some((p) => pathname === p || pathname.startsWith(p + "/"));
 function allowed(role: Role, pathname: string) {
   if (role === "admin") return true;
   if (role === "tv") return under(pathname, TV_ONLY);
   if (role === "nombres") return under(pathname, NOMBRES_ALLOWED);
+  if (role === "ruleta") return under(pathname, RULETA_ALLOWED);
   return !under(pathname, ADMIN_ONLY);
 }
 

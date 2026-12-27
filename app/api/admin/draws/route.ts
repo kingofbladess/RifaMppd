@@ -24,7 +24,7 @@ export async function DELETE(req: Request) {
     // Sin saber el modo no se borra nada: "quitar todos" podría borrar los ganadores de la otra ruleta.
     return NextResponse.json({ error: (e as Error).message }, { status: 503 });
   }
-  if (!session || (session.role !== "admin" && session.role !== "nombres")) {
+  if (!session || (session.role !== "admin" && session.role !== "nombres" && session.role !== "ruleta")) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
   // Ganadores de la ruleta de cadetes (id "cad-<cédula>", o "todos" con el modo cadetes activo).
@@ -34,6 +34,14 @@ export async function DELETE(req: Request) {
   const esNombre = typeof body?.participantId === "string" && esNombreId(body.participantId);
   if (session.role === "nombres" && (modo !== "nombres" || (!esNombre && body?.all !== true))) {
     return NextResponse.json({ error: "Tu usuario solo puede gestionar ganadores del módulo Solo nombres." }, { status: 403 });
+  }
+  if (session.role === "ruleta") {
+    if (modo !== "normal" || cedula || esNombre) {
+      return NextResponse.json({ error: "Tu usuario solo puede gestionar ganadores de la ruleta principal." }, { status: 403 });
+    }
+    if (!(await isSessionUserActive(session))) {
+      return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
+    }
   }
   if (esNombre || (body?.all === true && modo === "nombres")) {
     try {

@@ -11,12 +11,17 @@ export default async function GanadoresPage({ searchParams }: { searchParams: Pr
   const session = await getSession();
   const isAdmin = session?.role === "admin";
   const isNombres = session?.role === "nombres" && (await isSessionUserActive(session));
-  if (!session || (!isAdmin && !isNombres)) return <main className="container tema">No autorizado</main>;
+  const isRuleta = session?.role === "ruleta" && (await isSessionUserActive(session));
+  if (!session || (!isAdmin && !isNombres && !isRuleta)) return <main className="container tema">No autorizado</main>;
 
   const { limpia } = await searchParams;
   let data: Awaited<ReturnType<typeof informeGanadores>> = { rifa: "", ganadores: [] }, error = "";
   try {
-    data = isAdmin ? await informeGanadores(true) : await informeSoloNombres();
+    if (isAdmin) data = await informeGanadores(true);
+    else if (isRuleta) {
+      const full = await informeGanadores(true);
+      data = { rifa: full.rifa, ganadores: full.ganadores.filter((g) => g.ruleta === "Principal") };
+    } else data = await informeSoloNombres();
   } catch (e) {
     error = (e as Error).message;
   }
@@ -81,7 +86,7 @@ export default async function GanadoresPage({ searchParams }: { searchParams: Pr
       }`}</style>
       <div className="inf-head">
         <div>
-          <h1>{isAdmin ? "Informe de ganadores" : "Ganadores · Solo nombres"}</h1>
+          <h1>{isAdmin ? "Informe de ganadores" : isRuleta ? "Ganadores · Ruleta principal" : "Ganadores · Solo nombres"}</h1>
           <p style={{ margin: "4px 0 0" }}>{data.rifa}{data.rifa ? " · " : ""}Generado el {hoy}</p>
         </div>
         <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -91,6 +96,11 @@ export default async function GanadoresPage({ searchParams }: { searchParams: Pr
               <a className="btn secondary" href="/api/admin/ganadores">⬇️ Excel (todos)</a>
               <LimpiarGanadores />
               <a className="btn secondary" href="/admin">Volver al panel</a>
+            </>
+          ) : isRuleta ? (
+            <>
+              <a className="btn secondary" href="/api/admin/ganadores?modulo=principal">⬇️ Descargar Excel</a>
+              <a className="btn secondary" href="/ruleta">🎡 Ir a la ruleta</a>
             </>
           ) : (
             <>
@@ -113,13 +123,17 @@ export default async function GanadoresPage({ searchParams }: { searchParams: Pr
           <div>Cadetes: {cadetes.length}</div>
           <div>Solo nombres: {soloNombres.length}</div>
         </div>
+      ) : isRuleta ? (
+        <div className="inf-tot">
+          <div>Ganadores Ruleta principal: {principal.length}</div>
+        </div>
       ) : (
         <div className="inf-tot">
           <div>Ganadores Solo nombres: {soloNombres.length}</div>
         </div>
       )}
 
-      {isAdmin && principal.length > 0 && (
+      {(isAdmin || isRuleta) && principal.length > 0 && (
         <>
           <div className="inf-sec-head">
             <h2 className="inf-sec">Ruleta principal ({principal.length})</h2>

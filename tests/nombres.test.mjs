@@ -107,5 +107,6 @@ test("homeFor envía al rol nombres directamente a la ruleta", () => {
   assert.equal(homeFor("admin"), "/admin");
   assert.equal(homeFor("tv"), "/ruleta");
   assert.equal(homeFor("nombres"), "/ruleta");
+  assert.equal(homeFor("ruleta"), "/ruleta");
   assert.equal(homeFor("operator"), "/registro");
 });

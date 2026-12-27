@@ -11,11 +11,13 @@ export async function POST(req: Request) {
   const session = await getSession();
   const isAdmin = session?.role === "admin";
   const isNombres = session?.role === "nombres";
-  if (!session || (!isAdmin && !isNombres)) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  if (isNombres) {
+  const isRuleta = session?.role === "ruleta";
+  if (!session || (!isAdmin && !isNombres && !isRuleta)) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  if (isNombres || isRuleta) {
     const [active, modo] = await Promise.all([isSessionUserActive(session), readModo()]);
     if (!active) return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
-    if (modo !== "nombres") return NextResponse.json({ error: "El módulo Solo nombres no está activo" }, { status: 403 });
+    if (isNombres && modo !== "nombres") return NextResponse.json({ error: "El módulo Solo nombres no está activo" }, { status: 403 });
+    if (isRuleta && modo !== "normal") return NextResponse.json({ error: "La ruleta principal no está activa" }, { status: 403 });
   }
   const body = (await req.json().catch(() => null)) as { participantId?: unknown } | null;
   const id = typeof body?.participantId === "string" ? body.participantId : "";

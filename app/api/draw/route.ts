@@ -33,6 +33,9 @@ export async function GET() {
   if (session?.role === "nombres" && modo !== "nombres") {
     return NextResponse.json({ modo, draws: [], closed: null }, { headers: { "Cache-Control": "no-store" } });
   }
+  if (session?.role === "ruleta" && modo !== "normal") {
+    return NextResponse.json({ modo, draws: [], closed: null }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (modo === "nombres") {
     try {
       const draws = await readNombreDraws();
@@ -77,12 +80,16 @@ export async function POST(req: Request) {
   ]);
   const isAdmin = session?.role === "admin";
   const isNombres = session?.role === "nombres";
-  if (!session || (!isAdmin && !isNombres)) {
+  const isRuleta = session?.role === "ruleta";
+  if (!session || (!isAdmin && !isNombres && !isRuleta)) {
     return NextResponse.json({ error: "No tienes permiso para girar la ruleta" }, { status: 403 });
   }
   if (!modo) return NextResponse.json({ error: "No se pudo leer el estado de la ruleta" }, { status: 503 });
   if (isNombres && modo !== "nombres") {
     return NextResponse.json({ error: "El módulo Solo nombres no está activo en este momento." }, { status: 403 });
+  }
+  if (isRuleta && modo !== "normal") {
+    return NextResponse.json({ error: "La ruleta principal no está activa en este momento." }, { status: 403 });
   }
   // Siempre responde JSON (nunca una página de error), para que la ruleta sepa qué pasó y no se quede pegada.
   try {
@@ -113,16 +120,19 @@ async function drawWinner(body: { ids?: unknown; modo?: unknown } | null, modo: 
   let participants: { id: string; rank: string | null; document_number: string }[];
   let prev: { participant_id: string }[];
   let excluido: Awaited<ReturnType<typeof excluidosRuletaNormal>>;
+  let active = true;
   try {
-    [eligibility, participants, prev, excluido] = await Promise.all([
+    [eligibility, participants, prev, excluido, active] = await Promise.all([
       readEligibilityList(raffle.id),
       fetchAll<{ id: string; rank: string | null; document_number: string }>((from, to) => sb.from("participants").select("id, rank, document_number").eq("raffle_id", raffle.id).order("id").range(from, to)),
       fetchAll<{ participant_id: string }>((from, to) => sb.from("draws").select("participant_id").eq("raffle_id", raffle.id).order("id").range(from, to)),
       excluidosRuletaNormal(),
+      session.role === "ruleta" ? isSessionUserActive(session) : Promise.resolve(true),
     ]);
   } catch (e) {
     return NextResponse.json({ error: (e as { message?: string }).message ?? "Error al leer participantes" }, { status: 500 });
   }
+  if (!active) return NextResponse.json({ error: "Tu usuario está desactivado" }, { status: 403 });
   if (!eligibility?.document_numbers.length) return NextResponse.json({ error: "Carga primero la lista de participantes de la rifa en el panel del administrador." }, { status: 409 });
 
   const won = new Set(prev.map((d) => d.participant_id));
