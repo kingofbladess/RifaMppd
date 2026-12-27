@@ -7,7 +7,6 @@ import { getActiveRaffle, fetchAll } from "@/lib/participants";
 import { supabaseAdmin } from "@/lib/supabase";
 import { readEligibilityList } from "@/lib/raffle-eligibility-store";
 import { eligibleRafflePool, normalizeRaffleDocument } from "@/lib/raffle-eligibility";
-import { gradoDe } from "@/lib/grados";
 
 export const dynamic = "force-dynamic";
 
@@ -30,15 +29,15 @@ export default async function RaffleListPage({ searchParams }: { searchParams: P
   const registered = new Set(participants.map((p) => normalizeRaffleDocument(p.document_number)));
   const absent = documents.filter((doc) => !registered.has(doc));
   const pool = eligibleRafflePool(participants, documents, new Set(draws.map((d) => d.participant_id)));
-  const canWin = pool.filter((p) => { const g = gradoDe(p.rank); return !g || g.peso > 0; }).length;
+  const canWin = pool.length;
   return <main className="container wide tema">
     <div className="topbar"><div><h1>Administración de la lista de la rifa</h1><p>{raffle.name}</p></div><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><a className="btn secondary" href="/admin/ganadores">🏆 Ganadores</a><a className="btn secondary" href="/admin">Volver al panel</a></div></div>
-    <p>Esta lista limita quién puede ganar. Todos los asistentes siguen registrados y visibles en la pantalla pública. Dentro del grupo militar, oficiales y sargentos tienen 50 % de probabilidad por grupo si ambos tienen candidatos. Se mantienen la participación de civiles y la exclusión de ganadores anteriores.</p>
+    <p>Esta lista limita quién puede ganar. Todos los asistentes siguen registrados y visibles en la pantalla pública. Todos los participantes elegibles tienen exactamente la misma probabilidad (1/N), sean militares de cualquier grado o civiles. Se mantiene la exclusión de ganadores anteriores.</p>
     {(loadError || params.error) && <p className="error" role="alert">{loadError || params.error}</p>}
     {params.ok && <p role="status">Lista guardada. Se aplicará a los próximos sorteos.</p>}
     <div className="card">
       <p>{documents.length} cédulas en la lista · {documents.length - absent.length} registradas en el evento · {absent.length} aún sin registrar · {canWin} disponibles para ganar.</p>
-      <p className="small">Una persona de la lista solo puede ganar después de registrarse en el evento. Los grados con peso cero conservan su exclusión.</p>
+      <p className="small">Una persona de la lista solo puede ganar después de registrarse en el evento.</p>
       {!list && <p className="error">El sorteo está bloqueado hasta cargar una lista válida.</p>}
       {list && <p className="small">Actualizada por {list.updated_by} · {list.updated_at}</p>}
     </div>
@@ -46,7 +45,7 @@ export default async function RaffleListPage({ searchParams }: { searchParams: P
     <RaffleListManager version={list?.updated_at ?? ""} raffleId={raffle.id} raffleName={raffle.name} documents={documents} registered={participants.map((p) => ({ ...p,
       registrationOrigin: registrationEvidence(createdFromRaffleList(raffle.id, p.document_number, p.photo_path), confirmations.available, confirmations.byId.has(p.id)),
       operatorConfirmation: confirmations.byId.get(p.id)?.confirmed_by_name ?? null,
-      drawStatus: draws.some((d) => d.participant_id === p.id) ? "winner" as const : gradoDe(p.rank)?.peso === 0 ? "excluded" as const : "available" as const,
+      drawStatus: draws.some((d) => d.participant_id === p.id) ? "winner" as const : "available" as const,
     }))} disabled={!!loadError}/>
 
   </main>;

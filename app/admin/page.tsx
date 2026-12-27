@@ -60,7 +60,7 @@ async function AdminPageContent({ searchParams }: { searchParams: Promise<{ demo
   });
   const sinReconocer = [...noReconocidos.values()].reduce((a, b) => a + b, 0);
   const militares = [...porGrado.values()].reduce((a, b) => a + b, 0);
-  const civiles = totalCount - militares;
+  const civiles = totalCount - militares - sinReconocer;
   const tempCount = byOps.filter((p) => p.document_number.startsWith("TEMP")).length;
   const demoMsg: Record<string, string> = {
     agregados: `Se agregaron ${n ?? 0} personas de prueba.`, borrados: "Se borraron las personas de prueba.",
@@ -85,7 +85,7 @@ async function AdminPageContent({ searchParams }: { searchParams: Promise<{ demo
       <div className="topbar panel-top">
         <div>
           <h1>Sistema de control de asistencia</h1>
-          <p className="sub only-desk" style={{ margin: 0 }}>{totalCount} inscritos ({militares} militares · {civiles} civiles{sinReconocer ? `, ${sinReconocer} con grado no reconocido` : ""}) · {total - totalCount} números disponibles</p>
+          <p className="sub only-desk" style={{ margin: 0 }}>{totalCount} inscritos ({militares} militares{sinReconocer ? ` · ${sinReconocer} funcionarios` : ""} · {civiles} civiles) · {total - totalCount} números disponibles</p>
         </div>
         <div className="panel-actions">
           <a className="btn" href="/ruleta">🎡 <span className="only-desk">Abrir ruleta</span><span className="only-mobile">Ruleta</span></a>
@@ -103,7 +103,7 @@ async function AdminPageContent({ searchParams }: { searchParams: Promise<{ demo
         <div><strong>{totalCount}</strong><span>inscritos</span></div>
         <div><strong>{total - totalCount}</strong><span>disponibles</span></div>
         <div><strong>{militares}</strong><span>militares</span></div>
-        <div><strong>{civiles}</strong><span>civiles</span></div>
+        <div><strong>{civiles + sinReconocer}</strong><span>{sinReconocer ? "func. / civ." : "civiles"}</span></div>
       </div>
       {byOperator.size > 0 && (
         <div className="op-badges">
@@ -115,25 +115,23 @@ async function AdminPageContent({ searchParams }: { searchParams: Promise<{ demo
       {totalCount > 0 && (
         <details className="grados-box">
           <summary className="small">
-            Regla del sorteo y registrados por grado{sinReconocer ? ` · ⚠️ ${sinReconocer} con grado no reconocido (sortean como civiles)` : ""}
+            Regla del sorteo y registrados por grado{sinReconocer ? ` · ${sinReconocer} con otra jerarquía` : ""}
           </summary>
           <p className="small" style={{ margin: "6px 0" }}>
-            Primero se decide civil o militar según cuántos candidatos elegibles hay de cada uno. Entre militares,
-            oficiales y sargentos tienen 50 % por grupo si ambos tienen candidatos; luego se elige una persona con igual
-            probabilidad dentro de ese grupo. Si un grupo se agota, se utiliza el otro. Los grados 1–5 están excluidos: generales/almirantes, coroneles y tenientes coroneles, incluidos capitanes de navío y de fragata.
-            El reparto no obliga a alternar ganadores. Las cantidades siguientes son registros por grado, no probabilidades.
+            Todos los participantes elegibles tienen exactamente la misma probabilidad (1/N), sean militares de cualquier grado,
+            funcionarios o civiles. Las cantidades siguientes son solo registros por grado.
           </p>
           <div className="op-badges">
             {GRADOS.map((g) => (
               <span key={g.n} className={`badge${porGrado.get(g.n) ? " on" : ""}`}>
-                {g.n}. {g.nombre} · {g.peso === 0 ? "Excluido" : g.n <= 9 ? "Oficiales" : "Sargentos"}: <strong>{porGrado.get(g.n) ?? 0}</strong>
+                {g.n}. {g.nombre}: <strong>{porGrado.get(g.n) ?? 0}</strong>
               </span>
             ))}
-            <span className="badge on">Civiles{sinReconocer ? " (incluye no reconocidos)" : ""}: <strong>{civiles}</strong></span>
+            <span className="badge on">Civiles: <strong>{civiles}</strong></span>
           </div>
           {sinReconocer > 0 && (
             <>
-              <p className="small" style={{ margin: "6px 0" }}>Grados no reconocidos (revisa cómo están escritos):</p>
+              <p className="small" style={{ margin: "6px 0" }}>Otras jerarquías registradas:</p>
               <div className="op-badges">
                 {[...noReconocidos.entries()].sort((a, b) => b[1] - a[1]).map(([rank, n]) => (
                   <span key={rank} className="badge">{rank}: <strong>{n}</strong></span>

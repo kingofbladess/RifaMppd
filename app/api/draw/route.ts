@@ -66,8 +66,7 @@ export async function GET() {
   }
 }
 
-// El ganador se elige en el servidor (aleatorio criptográfico) y queda registrado.
-// Regla por grado (lib/grados.ts): civiles igual que antes; militares con menos probabilidad a más antigüedad.
+// El ganador se elige en el servidor (aleatorio criptográfico) con igual probabilidad (1/N) para todos.
 // La ruleta del navegador solo anima hasta el resultado.
 export async function POST(req: Request) {
   // Lecturas iniciales en paralelo para responder lo más rápido posible.
@@ -134,7 +133,7 @@ async function drawWinner(body: { ids?: unknown; modo?: unknown } | null, modo: 
   // Si dos pantallas sortean a la vez y sale la misma persona, la base lo rechaza (índice único) y se elige otra.
   const pick = () => elegirGanador(pool, randomInt);
   let winner = pick(), draw = null;
-  // Solo quedan personas que no pueden ganar (grados 1–5, peso 0): siguen en la ruleta pero no salen.
+  // Si el pool queda vacío no hay candidatos elegibles para sortear.
   if (!winner) return NextResponse.json({ error: "No quedan participantes que puedan ganar" }, { status: 409 });
   for (let attempt = 0; attempt < 5 && winner; attempt++) {
     const { data, error: e2 } = await sb.from("draws")

@@ -29,7 +29,7 @@ test('solo candidatos de la lista, registrados, visibles y sin premio; conserva 
   const pool = eligibleRafflePool(attendees, list, new Set(['a']));
   assert.deepEqual(pool.map((p) => p.id), ['b', 'c']);
   assert.equal(elegirGanador(pool, () => 0)?.id, 'b');
-  assert.equal(elegirGanador(pool.filter((p) => p.id === 'c'), () => 0), null);
+  assert.equal(elegirGanador(pool.filter((p) => p.id === 'c'), () => 0)?.id, 'c');
   assert.equal(eligibleRafflePool(attendees, [], new Set()).length, 0);
   assert.equal(eligibleRafflePool(attendees, list, new Set(), new Set(['d'])).length, 0);
   assert.equal(attendees.length, 4); // la asistencia permanece intacta

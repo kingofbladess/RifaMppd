@@ -68,9 +68,9 @@ export default function PanelList({ rows, total, query, limit }: { rows: PanelRo
     const a = now.getFullYear() - y - (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < day) ? 1 : 0);
     return Number.isFinite(a) ? a : null;
   };
-  // Mismo criterio que la ruleta: un grado escrito que no está en la lista sortea como civil (se marca para corregirlo).
+  // Clasificación visual: militar (grado FANB), funcionario (otra jerarquía) o civil.
   const tipo = (r: PanelRow) => esMilitar(r.rank) ? <span className="badge on">Militar</span>
-    : r.rank?.trim() ? <span className="badge warn" title="Grado no reconocido: en la ruleta sortea como civil">Civil ⚠️</span>
+    : r.rank?.trim() ? <span className="badge">Funcionario</span>
     : <span className="badge">Civil</span>;
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const [badPhotos, setBadPhotos] = useState<Set<string>>(() => new Set());
@@ -124,7 +124,7 @@ export default function PanelList({ rows, total, query, limit }: { rows: PanelRo
             {avatar(r)}
             <div className="p-body">
               <div className="p-name">{r.name}</div>
-              <div className="small">{[r.rank ? (esMilitar(r.rank) ? r.rank : `${r.rank} (civil ⚠️)`) : "Civil", r.doc, age(r.birthDate) !== null ? `${age(r.birthDate)} años` : ""].filter(Boolean).join(" · ")}</div>
+              <div className="small">{[r.rank?.trim() || "Civil", r.doc, age(r.birthDate) !== null ? `${age(r.birthDate)} años` : ""].filter(Boolean).join(" · ")}</div>
               <div className="small p-meta">
                 <span>{r.by ?? "—"} · {date(r.createdAt)} · {r.registrationOrigin ? ORIGIN_LABELS[r.registrationOrigin] : "Sin verificar"}</span>
                 {extra(r)}

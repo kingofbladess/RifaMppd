@@ -334,7 +334,7 @@ export default function RegistrationFlow({ digits }: { digits: number }) {
                   ? <span className="badge on">✓ Encontrado</span>
                   : <span className="badge warn">{lookup.apiError ? "API no disponible" : "No encontrado"}</span>}
                 {lookup.found && (esMilitar(fields.rank) ? <span className="badge">Militar</span>
-                  : fields.rank.trim() ? <span className="badge warn" title="Este grado no está en la lista de la ruleta: sorteará como civil">Grado no reconocido</span>
+                  : fields.rank.trim() ? <span className="badge">Funcionario</span>
                   : <span className="badge">Civil</span>)}
                 {lookup.source === "demo" && <span className="badge">Demo</span>}
               </div>

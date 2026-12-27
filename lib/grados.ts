@@ -1,33 +1,34 @@
-// Sorteo militar equilibrado: 50 % oficiales y 50 % sargentos cuando ambos grupos tienen candidatos.
-// Los pesos históricos se conservan por compatibilidad; solo peso cero sigue excluyendo del sorteo.
-// Ejército y Armada comparten grupos. Dentro del grupo elegido cada persona tiene la misma probabilidad.
+// Sorteo equiprobable: todos los participantes elegibles tienen exactamente la misma probabilidad (1/N),
+// sean militares de cualquier grado (incluidos grados 1–5 y Soldado), funcionarios o civiles.
+// Los pesos se mantienen en 1 por compatibilidad.
 
 export type Grado = { n: number; nombre: string; peso: number; nombres: string[] };
 
 export const GRADOS: Grado[] = [
-  { n: 1, nombre: "Mayor General = Almirante (y General/Almirante en Jefe)", peso: 0, nombres: ["Mayor General", "Almirante", "General en Jefe", "Almirante en Jefe"] },
-  { n: 2, nombre: "General de División = Vicealmirante", peso: 0, nombres: ["General de División", "Vicealmirante", "Vice Almirante"] },
-  { n: 3, nombre: "General de Brigada = Contraalmirante", peso: 0, nombres: ["General de Brigada", "Contraalmirante", "Contralmirante", "Contra Almirante"] },
-  { n: 4, nombre: "Coronel = Capitán de Navío", peso: 0, nombres: ["Coronel", "Capitán de Navío"] },
-  { n: 5, nombre: "Teniente Coronel = Capitán de Fragata", peso: 0, nombres: ["Teniente Coronel", "Capitán de Fragata"] },
-  { n: 6, nombre: "Mayor = Capitán de Corbeta", peso: 12, nombres: ["Mayor", "Capitán de Corbeta"] },
-  { n: 7, nombre: "Capitán = Teniente de Navío", peso: 15, nombres: ["Capitán", "Capitana", "Teniente de Navío"] },
-  { n: 8, nombre: "Primer Teniente = Teniente de Fragata", peso: 19, nombres: ["Primer Teniente", "Primera Teniente", "Teniente de Fragata"] },
-  { n: 9, nombre: "Teniente = Teniente de Corbeta", peso: 23, nombres: ["Teniente", "Teniente de Corbeta"] },
-  { n: 10, nombre: "Sargento Supervisor", peso: 28, nombres: ["Sargento Supervisor"] },
-  { n: 11, nombre: "Sargento Ayudante", peso: 35, nombres: ["Sargento Ayudante"] },
-  { n: 12, nombre: "Sargento Mayor de Primera", peso: 43, nombres: ["Sargento Mayor de Primera", "Sargento Mayor de Primero"] },
-  { n: 13, nombre: "Sargento Mayor de Segunda", peso: 53, nombres: ["Sargento Mayor de Segunda", "Sargento Mayor de Segundo"] },
-  { n: 14, nombre: "Sargento Mayor de Tercera", peso: 65, nombres: ["Sargento Mayor de Tercera", "Sargento Mayor de Tercero"] },
-  { n: 15, nombre: "Sargento Primero", peso: 80, nombres: ["Sargento Primero", "Sargento Primera"] },
-  { n: 16, nombre: "Sargento Segundo", peso: 100, nombres: ["Sargento Segundo", "Sargento Segunda"] },
+  { n: 1, nombre: "Mayor General = Almirante (y General/Almirante en Jefe)", peso: 1, nombres: ["Mayor General", "Almirante", "General en Jefe", "Almirante en Jefe"] },
+  { n: 2, nombre: "General de División = Vicealmirante", peso: 1, nombres: ["General de División", "Vicealmirante", "Vice Almirante"] },
+  { n: 3, nombre: "General de Brigada = Contraalmirante", peso: 1, nombres: ["General de Brigada", "Contraalmirante", "Contralmirante", "Contra Almirante"] },
+  { n: 4, nombre: "Coronel = Capitán de Navío", peso: 1, nombres: ["Coronel", "Capitán de Navío"] },
+  { n: 5, nombre: "Teniente Coronel = Capitán de Fragata", peso: 1, nombres: ["Teniente Coronel", "Capitán de Fragata"] },
+  { n: 6, nombre: "Mayor = Capitán de Corbeta", peso: 1, nombres: ["Mayor", "Capitán de Corbeta"] },
+  { n: 7, nombre: "Capitán = Teniente de Navío", peso: 1, nombres: ["Capitán", "Capitana", "Teniente de Navío"] },
+  { n: 8, nombre: "Primer Teniente = Teniente de Fragata", peso: 1, nombres: ["Primer Teniente", "Primera Teniente", "Teniente de Fragata"] },
+  { n: 9, nombre: "Teniente = Teniente de Corbeta", peso: 1, nombres: ["Teniente", "Teniente de Corbeta"] },
+  { n: 10, nombre: "Sargento Supervisor", peso: 1, nombres: ["Sargento Supervisor"] },
+  { n: 11, nombre: "Sargento Ayudante", peso: 1, nombres: ["Sargento Ayudante"] },
+  { n: 12, nombre: "Sargento Mayor de Primera", peso: 1, nombres: ["Sargento Mayor de Primera", "Sargento Mayor de Primero"] },
+  { n: 13, nombre: "Sargento Mayor de Segunda", peso: 1, nombres: ["Sargento Mayor de Segunda", "Sargento Mayor de Segundo"] },
+  { n: 14, nombre: "Sargento Mayor de Tercera", peso: 1, nombres: ["Sargento Mayor de Tercera", "Sargento Mayor de Tercero"] },
+  { n: 15, nombre: "Sargento Primero", peso: 1, nombres: ["Sargento Primero", "Sargento Primera"] },
+  { n: 16, nombre: "Sargento Segundo", peso: 1, nombres: ["Sargento Segundo", "Sargento Segunda"] },
+  { n: 17, nombre: "Soldado", peso: 1, nombres: ["Soldado", "Soldada", "Slddo"] },
 ];
 
 // Abreviaturas comunes, por si el grado llega escrito corto ("Tte. Cnel.", "Sgto. 1ro", "Gral. de Div.").
 // Solo se cambian palabras sueltas completas; un texto que aun así no coincide sale en el panel como no reconocido.
 const ABREV: Record<string, string> = {
   gral: "general", grl: "general", my: "mayor", cnel: "coronel", tcnel: "teniente coronel", tte: "teniente", tnte: "teniente",
-  cap: "capitan", capt: "capitan", cptn: "capitan", sgto: "sargento", sgt: "sargento", sarg: "sargento",
+  cap: "capitan", capt: "capitan", cptn: "capitan", sgto: "sargento", sgt: "sargento", sarg: "sargento", slddo: "soldado",
   sm: "sargento mayor", div: "division", brig: "brigada", alm: "almirante", valm: "vicealmirante", calm: "contraalmirante",
   "1er": "primer", "1ro": "primero", "1ra": "primera", "1era": "primera", "2do": "segundo", "2da": "segunda",
   "3ro": "tercero", "3ra": "tercera", "3era": "tercera",
@@ -80,28 +81,10 @@ export function gradoDe(rank: string | null | undefined): Grado | null {
 // así que el panel y el registro también lo cuentan como civil (antes bastaba con tener algo escrito).
 export const esMilitar = (rank: string | null | undefined) => !!gradoDe(rank);
 
-// Elige al ganador en 3 pasos. `azar(n)` devuelve un entero 0..n-1 (en el servidor, randomInt de crypto).
-// 1) Civil o militar, según cuántos hay de cada uno (los civiles quedan igual que antes).
-// 2) Si es militar: oficiales o sargentos al 50/50, independientemente de cuántos hay en cada grupo.
-//    Si solo queda un grupo con candidatos, se utiliza ese grupo.
-// 3) Una persona al azar del grupo elegido, sin ponderar por grado.
-// Los de peso 0 (grados 1–5: generales, almirantes, coroneles y tenientes coroneles y sus equivalentes navales) siguen en la ruleta pero nunca salen. Devuelve null si nadie puede ganar.
+// Elige al ganador de forma equiprobable (1/N) entre todos los participantes elegibles,
+// sin importar su grado, jerarquía o si es militar, funcionario o civil.
+// `azar(n)` devuelve un entero 0..n-1 (en el servidor, randomInt de crypto).
 export function elegirGanador<T extends { rank: string | null }>(pool: T[], azar: (n: number) => number): T | null {
-  const civiles: T[] = [];
-  const oficiales: T[] = [], sargentos: T[] = [];
-  for (const p of pool) {
-    const g = gradoDe(p.rank);
-    if (!g) { civiles.push(p); continue; }
-    if (g.peso <= 0) continue;
-    (g.n <= 9 ? oficiales : sargentos).push(p);
-  }
-  const militares = oficiales.length + sargentos.length;
-  if (!civiles.length && !militares) return null;
-
-  if (azar(civiles.length + militares) < civiles.length) return civiles[azar(civiles.length)];
-
-  const grupo = oficiales.length && sargentos.length
-    ? (azar(2) === 0 ? oficiales : sargentos)
-    : oficiales.length ? oficiales : sargentos;
-  return grupo[azar(grupo.length)];
+  if (!pool.length) return null;
+  return pool[azar(pool.length)];
 }
