@@ -24,7 +24,11 @@ function loadPhoto(url: string, signal: AbortSignal): Promise<HTMLCanvasElement>
         const ctx = canvas.getContext("2d");
         if (!ctx || !img.naturalWidth || !img.naturalHeight) throw new Error("Foto inválida");
         const side = Math.min(img.naturalWidth, img.naturalHeight);
-        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, SIDE, SIDE);
+        const sx = (img.naturalWidth - side) / 2;
+        const sy = img.naturalHeight > img.naturalWidth
+          ? Math.round((img.naturalHeight - side) * 0.18)
+          : (img.naturalHeight - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, SIDE, SIDE);
         resolve(canvas);
       } catch (e) { reject(e); }
     };

@@ -294,7 +294,10 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
         ctx.rotate(Math.PI / 2);
         if (img?.complete && img.naturalWidth) {
           const s = Math.max((pr * 2) / img.naturalWidth, (pr * 2) / img.naturalHeight);
-          ctx.drawImage(img, -img.naturalWidth * s / 2, -img.naturalHeight * s / 2, img.naturalWidth * s, img.naturalHeight * s);
+          const dy = img.naturalHeight > img.naturalWidth
+            ? -pr - (img.naturalHeight * s - pr * 2) * 0.18
+            : -img.naturalHeight * s / 2;
+          ctx.drawImage(img, -img.naturalWidth * s / 2, dy, img.naturalWidth * s, img.naturalHeight * s);
         } else {
           ctx.fillStyle = "#7a0b1c";
           ctx.font = `800 ${Math.round(pr * .8)}px system-ui, sans-serif`;
