@@ -15,8 +15,8 @@ const LIGHT = new Set(["#d4a017", "#f4efe1"]);
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const SIZE = 1000;
 const TAU = Math.PI * 2;
-const SPIN_MS = 3600;     // duración del giro en modo TV espejo (sincronizado con el operador)
-const DECEL_MS = 4400;    // desaceleración suave tras el arranque instantáneo (0 ms)
+const SPIN_MS = 6600;     // duración del giro en modo TV espejo
+const DECEL_MS = 7400;    // giro del operador, incluido el arranque mientras responde el servidor
 const TURNS = 4;          // vueltas mínimas en modo normal
 const MIRROR_TURNS = 3;   // vueltas mínimas en modo TV espejo
 const BULBS = 28;
@@ -643,7 +643,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       const start = rotation.current;
       const isLiveSpin = !mirrored;
       const preElapsedMs = preT0 ? performance.now() - preT0 : 0;
-      const durMs = isLiveSpin ? Math.max(2600, DECEL_MS - Math.min(1800, preElapsedMs)) : SPIN_MS;
+      const durMs = isLiveSpin ? DECEL_MS - Math.min(1800, preElapsedMs) : SPIN_MS;
       const minTurns = isLiveSpin ? Math.max(2, TURNS - Math.floor(preTurns)) : MIRROR_TURNS;
       // Ángulo final: centro del segmento ganador bajo el puntero (arriba), con un pequeño desvío aleatorio
       const jitter = (Math.random() - 0.5) * seg * 0.6;
