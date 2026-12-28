@@ -23,6 +23,11 @@ const KICK: Keyframe[] = [
   { transform: "translateX(-50%) rotate(-14deg)", offset: .4 },
   { transform: "translateX(-50%) rotate(0)" },
 ];
+const KICK_TENSE: Keyframe[] = [
+  { transform: "translateX(-50%) rotate(0)" },
+  { transform: "translateX(-50%) rotate(-22deg)", offset: .45 },
+  { transform: "translateX(-50%) rotate(0)" },
+];
 const WIND_UP = 0.07;      // fracción del giro con el pequeño impulso hacia atrás antes de arrancar
 // Debe coincidir con la regla CSS que apila la ruleta y el recuadro (celular vertical)
 const STACKED_MQ = "(max-width: 900px) and (max-aspect-ratio: 4/3)";
@@ -35,7 +40,7 @@ const PROFILE = (() => {
   for (let i = 1; i <= N; i++) {
     const t = (i / N) * T, u = i / N;
     const push = Math.min(1, t / .2), ramp = push * push * (3 - 2 * push);
-    acc += ramp * Math.pow(1 - u, 2.4);
+    acc += ramp * Math.pow(1 - u, 3.2);
     out[i] = acc;
   }
   for (let i = 0; i <= N; i++) out[i] /= acc;
@@ -79,7 +84,7 @@ function spinProgress(u: number) {
 
 function decelProgress(u: number) {
   const clamped = Math.min(1, Math.max(0, u));
-  return 1 - Math.pow(1 - clamped, 2.7);
+  return 1 - Math.pow(1 - clamped, 3.4);
 }
 
 // Sonido generado con Web Audio (sin archivos): "tic" al pasar cada porción. Los fuegos artificiales van sin sonido.
@@ -119,9 +124,20 @@ function useSounds() {
   return {
     unlock: () => { audio(); },
     // Tic del puntero contra un clavo: más bajito y agudo cuando la ruleta va rápido, claro y grave al frenar.
-    tick: (speed = 1) => {
+    tick: (speed = 1, suspense = false) => {
       const s = Math.min(3, Math.max(0, speed));
-      tone(1150 + s * 120, 0, .035, "square", .055 * Math.min(1, Math.max(.3, 1.25 - s * .32)));
+      if (suspense) {
+        tone(740 + s * 90, 0, .055, "triangle", .095);
+        tone(1420, 0, .022, "square", .035);
+      } else {
+        tone(1150 + s * 120, 0, .035, "square", .055 * Math.min(1, Math.max(.3, 1.25 - s * .32)));
+      }
+    },
+    win: () => {
+      tone(523.25, 0.00, 0.24, "triangle", 0.08);
+      tone(659.25, 0.08, 0.26, "triangle", 0.085);
+      tone(783.99, 0.16, 0.30, "triangle", 0.09);
+      tone(1046.5, 0.24, 0.48, "sine", 0.10);
     },
   };
 }
@@ -153,6 +169,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
   const [preload, setPreload] = useState<PreloadStatus | null>(null);
   const [preloadShown, setPreloadShown] = useState(true);
   const [spinning, setSpinning] = useState(false);
+  const [suspense, setSuspense] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [current, setCurrent] = useState<WheelParticipant | null>(null);
   const [winner, setWinner] = useState<WheelParticipant | null>(null);
@@ -581,6 +598,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
     setWinner(null);
     setShowWin(false);
     setSpinning(true);
+    setSuspense(false);
     setFetching(!mirrored);
     highlight.current = -1;
 
@@ -673,8 +691,8 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       const preElapsedMs = preT0 ? performance.now() - preT0 : 0;
       const durMs = isLiveSpin ? Math.max(cfg.minDecelMs, cfg.decelMs - Math.min(cfg.decelMs - cfg.minDecelMs, preElapsedMs)) : cfg.mirrorMs;
       const minTurns = isLiveSpin ? Math.max(2, cfg.turns - Math.floor(preTurns)) : cfg.mirrorTurns;
-      // Ángulo final: centro del segmento ganador bajo el puntero (arriba), con un pequeño desvío aleatorio
-      const jitter = (Math.random() - 0.5) * seg * 0.6;
+      // Ángulo final: centro del segmento ganador bajo el puntero (arriba), con leve sesgo cerca del borde para mayor suspenso
+      const jitter = (Math.random() * 0.52 - 0.14) * seg;
       let target = -Math.PI / 2 - (idx + 0.5) * seg + jitter;
       const minEnd = start + TAU * minTurns;
       target += Math.ceil((minEnd - target) / TAU) * TAU;
@@ -704,10 +722,15 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
 
       const t0 = performance.now();
       let lastCard = -1;
+      let inSuspense = false;
       await new Promise<void>((done) => {
         const frame = (now: number) => {
           if (!mountedRef.current) { done(); return; }
           const t = Math.min(1, (now - t0) / durMs);
+          if (t >= 0.68 && !inSuspense) {
+            inSuspense = true;
+            setSuspense(true);
+          }
           const prog = isLiveSpin ? decelProgress(t) : spinProgress(t);
           const wind = !isLiveSpin && t < WIND_UP ? -.16 * Math.sin(Math.PI * t / WIND_UP) : 0;
           rotation.current = start + (target - start) * prog + wind;
@@ -715,8 +738,13 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
           const speed = (progNext - prog) / .01;
           if (now - lastBlink > 160 && boxRef.current) {
             lastBlink = now;
-            boxRef.current.style.setProperty("--blink", `${Math.min(1, Math.max(.12, .25 / Math.max(speed, .01)))}s`);
-            boxRef.current.style.setProperty("--glow", `${Math.min(1, speed / 2.5).toFixed(2)}`);
+            if (inSuspense) {
+              boxRef.current.style.setProperty("--blink", "0.28s");
+              boxRef.current.style.setProperty("--glow", (0.55 + 0.35 * Math.sin(now / 140)).toFixed(2));
+            } else {
+              boxRef.current.style.setProperty("--blink", `${Math.min(1, Math.max(.12, .25 / Math.max(speed, .01)))}s`);
+              boxRef.current.style.setProperty("--glow", `${Math.min(1, speed / 2.5).toFixed(2)}`);
+            }
           }
           draw();
           const card = Math.min(cardPlan.length - 1, Math.floor((now - t0) / CARD_INTERVAL_MS));
@@ -728,10 +756,10 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
           const peg = Math.floor((((-Math.PI / 2 - rotation.current) % TAU) + TAU) % TAU / pegArc);
           if (peg !== lastPeg) {
             lastPeg = peg;
-            if (now - lastTick > 60) {
+            if (now - lastTick > (inSuspense ? 40 : 60)) {
               lastTick = now;
-              sounds.tick(speed);
-              pointerRef.current?.animate(KICK, { duration: 110, easing: "ease-out" });
+              sounds.tick(speed, inSuspense);
+              pointerRef.current?.animate(inSuspense ? KICK_TENSE : KICK, { duration: inSuspense ? 180 : 110, easing: "ease-out" });
             }
           }
           if (t < 1) rafRef.current = requestAnimationFrame(frame); else done();
@@ -742,6 +770,8 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       boxRef.current?.style.setProperty("--glow", "0");
       highlight.current = idx;
       draw();
+      sounds.win();
+      setSuspense(false);
       const w = participants[idx];
       setWinner(w);
       setHistory((h) => [w, ...h]);
@@ -765,6 +795,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       if (mountedRef.current) {
         setPhotoProgress(null);
         setFetching(false);
+        setSuspense(false);
         setSpinning(false);
       }
     }
@@ -887,14 +918,14 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
         {rail}
       </aside>
 
-      <div ref={boxRef} className={`wheel-box xmas-wheel${fetching ? " is-preparing" : ""}${spinning ? " is-spinning" : ""}${winner && !spinning ? " has-winner" : ""}`}>
+      <div ref={boxRef} className={`wheel-box xmas-wheel${fetching ? " is-preparing" : ""}${spinning ? " is-spinning" : ""}${suspense ? " is-suspense" : ""}${winner && !spinning ? " has-winner" : ""}`}>
         <div className="xmas-pointer" ref={pointerRef}><span>⭐</span></div>
         <canvas ref={canvasRef} width={SIZE} height={SIZE} aria-label="Ruleta de participantes" />
         <div className="bulbs" aria-hidden="true">{bulbs}</div>
       </div>
 
-      <aside className={`xmas-card winner${isNames ? " is-names" : ""}${spinning ? " is-spinning" : ""}${winner && !spinning ? " is-win" : ""}`} ref={cardRef}>
-        <div className={`xmas-label${idle ? " is-ref" : ""}`}>{winner ? "🎉 ¡Ganador!" : fetching ? "⚡ Sorteando…" : photoProgress ? <><span className="photo-prep">Preparando fotos…</span><span className="photo-prep-alt">🎶 Girando…</span></> : spinning ? "🎶 Girando…" : "🎄 ¡Listos para el sorteo!"}</div>
+      <aside className={`xmas-card winner${isNames ? " is-names" : ""}${spinning ? " is-spinning" : ""}${suspense ? " is-suspense" : ""}${winner && !spinning ? " is-win" : ""}`} ref={cardRef}>
+        <div className={`xmas-label${idle ? " is-ref" : ""}`}>{winner ? "🎉 ¡Ganador!" : suspense ? "✨ ¡Casi listo…!" : fetching ? "⚡ Sorteando…" : photoProgress ? <><span className="photo-prep">Preparando fotos…</span><span className="photo-prep-alt">🎶 Girando…</span></> : spinning ? "🎶 Girando…" : "🎄 ¡Listos para el sorteo!"}</div>
         {isNames ? (
           <>
             <div className="names-emblem" aria-hidden="true">
