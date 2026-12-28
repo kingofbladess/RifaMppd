@@ -452,10 +452,10 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       // en PC/TV son una columna a la izquierda.
       const railW = !stacked && rail.offsetWidth ? rail.offsetWidth + 24 : 0;
       const railH = stacked && rail.offsetHeight ? rail.offsetHeight : 0;
-      const gaps = railH > 0 ? 24 : 14;
-      const availH = stacked ? stage.clientHeight - card.offsetHeight - railH - gaps - 16 : stage.clientHeight;
-      const availW = stage.clientWidth - railW - (stacked ? 0 : card.offsetWidth + 24);
-      const size = Math.max(150, Math.floor(Math.min(availW, availH / (1 + POINTER))));
+      const gaps = railH > 0 ? 16 : 8;
+      const availH = stacked ? stage.clientHeight - card.offsetHeight - railH - gaps - 12 : stage.clientHeight;
+      const availW = stage.clientWidth - railW - (stacked ? 4 : card.offsetWidth + 24);
+      const size = Math.max(140, Math.floor(Math.min(availW, availH / (1 + POINTER))));
       box.style.width = `${size}px`;
       stage.style.setProperty("--wheel", `${size}px`);
     };
@@ -913,8 +913,8 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
           </>
         ) : (
           <>
-            <div className="xmas-face" key={`f-${shown?.id}`}>{face(shown, 150, "3.2rem", true)}</div>
-            <div className="num" key={`n-${shown?.id}`}><span className="num-ced">{shown ? label(shown) : idle ? "\u00a0" : "—"}</span></div>
+            <div className="xmas-face">{face(shown, 150, "3.2rem", true)}</div>
+            <div className="num"><span className="num-ced">{shown ? label(shown) : idle ? "\u00a0" : "—"}</span></div>
             {/* Nombre y grado ocupan siempre el mismo alto: la tarjeta no salta mientras gira. */}
             <div className="xmas-name">{shown?.name ?? (idle ? "¡Gira la ruleta!" : "\u00a0")}</div>
             {/* Ruleta de cadetes: todos son cadetes, así que no se muestra grado mientras gira; "Cadete" sale solo con el ganador. */}

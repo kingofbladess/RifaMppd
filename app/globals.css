@@ -283,7 +283,7 @@ body { padding-top: env(safe-area-inset-top); -webkit-tap-highlight-color: trans
   padding: 22px; color: #fff8ec; box-shadow: 0 20px 50px rgba(0,0,0,.45), inset 0 0 0 4px rgba(255,255,255,.04); position: relative; z-index: 1; }
 .xmas-label { font-size: .85rem; color: #f6d365; font-weight: 700; letter-spacing: .04em; }
 .xmas-face { margin: 10px auto 6px; width: max-content; }
-.xmas-face :is(img, canvas), .xmas-face .xmas-initials, .win-face :is(img, canvas), .win-face .xmas-initials { border-radius: 50%; object-fit: cover; border: 5px solid #f6d365; box-shadow: 0 0 0 5px #0f7b3f, 0 0 30px rgba(246,211,101,.5); }
+.xmas-face :is(img, canvas), .xmas-face .xmas-initials, .win-face :is(img, canvas), .win-face .xmas-initials { display: block; border-radius: 50%; object-fit: cover; border: 5px solid #f6d365; box-shadow: 0 0 0 5px #0f7b3f, 0 0 30px rgba(246,211,101,.5); }
 .xmas-initials { display: grid; place-items: center; font-weight: 800; color: #fff; background: radial-gradient(circle at 30% 30%, #ff5a6e, #c8102e 60%, #7a0b1c); }
 .xmas-card .num { background: linear-gradient(180deg, #fff3c4, #f6d365 50%, #d4a017); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; font-size: 3rem; }
 .xmas-name { font-size: 1.35rem; font-weight: 800; line-height: 1.2; min-height: 2.4em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -347,28 +347,6 @@ body { padding-top: env(safe-area-inset-top); -webkit-tap-highlight-color: trans
 .xmas-page .stage { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) 340px; align-items: center; }
 .xmas-page .wheel-box { width: min(100%, calc(100dvh - 150px)); max-width: none; margin: 0 auto; align-self: center; } /* el ancho exacto lo calcula Wheel.tsx */
 .xmas-page .xmas-card.winner { max-height: 100%; overflow: hidden; }
-@media (max-width: 900px) and (max-aspect-ratio: 4/3) {
-  .xmas-page .container { padding: calc(24px + env(safe-area-inset-top, 0px)) 10px calc(20px + env(safe-area-inset-bottom, 0px)); }
-  .xmas-page .topbar { margin-bottom: 6px; gap: 8px; }
-  .xmas-page .xmas-title { font-size: 1.15rem; margin: 0; }
-  .xmas-page .topbar .btn { min-height: 0; padding: 7px 14px; font-size: .85rem; }
-  .xmas-page .stage { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; }
-  .xmas-page .wheel-box { flex: none; margin-top: 0; }
-  /* Recuadro compacto: foto a la izquierda, datos a la derecha */
-  .xmas-page .xmas-card.winner { width: 100%; height: auto !important; max-height: none; min-height: 0; overflow: visible; flex: none; padding: 10px 12px;
-    display: grid; grid-template-columns: 64px 1fr; column-gap: 12px; row-gap: 2px; text-align: left; align-items: center; }
-  .xmas-page .xmas-card.winner > .xmas-label { grid-column: 1 / -1; font-size: .75rem; }
-  .xmas-page .xmas-face { grid-column: 1; grid-row: 2 / span 3; margin: 0; align-self: center; }
-  .xmas-page .xmas-face :is(img, canvas), .xmas-page .xmas-face .xmas-initials { width: 60px !important; height: 60px !important; font-size: 1.3rem !important; border-width: 3px; box-shadow: 0 0 0 3px #0f7b3f; }
-  .xmas-page .xmas-card .num { grid-column: 2; font-size: 1.7rem; line-height: 1.05; }
-  .xmas-page .xmas-name { grid-column: 2; font-size: 1rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; min-height: 1.2em; }
-  .xmas-page .xmas-rank { grid-column: 2; font-size: .78rem; }
-  .xmas-page .xmas-btn { grid-column: 1 / -1; margin-top: 6px; min-height: 46px; padding: 10px; font-size: 1.05rem; }
-  .xmas-page .xmas-card > .error { grid-column: 1 / -1; margin: 4px 0 0; }
-}
-@media (max-width: 900px) and (max-aspect-ratio: 4/3) and (max-height: 700px) {
-  .xmas-page .xmas-rank { display: none; }
-}
 
 /* ---------- Ganadores a la izquierda + recuadro centrado ---------- */
 .xmas-page .stage { grid-template-columns: clamp(130px, 15vw, 18rem) minmax(0, 1fr) clamp(240px, 25vw, 27.5rem); gap: clamp(10px, 2vw, 2rem); }
@@ -382,7 +360,7 @@ body { padding-top: env(safe-area-inset-top); -webkit-tap-highlight-color: trans
 .winners-rail .float { display: grid; grid-template-columns: 40px 1fr; column-gap: 10px; align-items: center; padding: 6px 12px 6px 6px; border-radius: 16px;
   background: linear-gradient(135deg, rgba(122,11,28,.75), rgba(15,123,63,.45)); border: 1.5px solid rgba(246,211,101,.55);
   box-shadow: 0 8px 18px rgba(0,0,0,.35); animation: bob 3.2s ease-in-out infinite; }
-.winners-rail .float img, .winners-rail .float .xmas-initials { grid-row: span 2; border-radius: 50%; object-fit: cover; border: 2px solid #f6d365; }
+.winners-rail .float :is(img, canvas), .winners-rail .float .xmas-initials { display: block; grid-row: span 2; border-radius: 50%; object-fit: cover; border: 2px solid #f6d365; }
 .winners-rail .w-num { font-weight: 900; color: #f6d365; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .winners-rail .w-name { font-size: .82rem; color: #fff8ec; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
 /* Solo admin: quitar ganadores */
@@ -400,24 +378,6 @@ body { padding-top: env(safe-area-inset-top); -webkit-tap-highlight-color: trans
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 @media (prefers-reduced-motion: reduce) { .winners-rail li, .winners-rail .float { animation: none; } }
 
-@media (max-width: 900px) and (max-aspect-ratio: 4/3) {
-  .xmas-page .stage { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
-  .xmas-page .winners-rail { grid-column: 1; grid-row: 1; width: 62px; }
-  .xmas-page .winners-rail.empty { display: none; }
-  .xmas-page .winners-rail > .xmas-label { font-size: .62rem; text-align: center; }
-  .xmas-page .winners-rail ul { padding: 2px 0 24px; gap: 8px; }
-  .xmas-page .winners-rail .float { grid-template-columns: 1fr; justify-items: center; padding: 5px 2px; border-radius: 12px; row-gap: 2px; }
-  .xmas-page .winners-rail .float img, .xmas-page .winners-rail .float .xmas-initials { grid-row: auto; width: 34px !important; height: 34px !important; font-size: .7rem !important; }
-  .xmas-page .winners-rail .w-num { font-size: .72rem; }
-  .xmas-page .winners-rail .w-name { display: none; }
-  .xmas-page .wheel-box { grid-column: 2; grid-row: 1; justify-self: center; }
-  .xmas-page .winners-rail.empty + .wheel-box { grid-column: 1 / -1; }
-  /* Foto y datos centrados; botón a todo el ancho */
-  .xmas-page .xmas-card.winner { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, auto) minmax(0, 1fr); text-align: left; }
-  .xmas-page .xmas-card.winner > .xmas-label { text-align: center; }
-  .xmas-page .xmas-face { grid-column: 2; }
-  .xmas-page .xmas-card .num, .xmas-page .xmas-name, .xmas-page .xmas-rank { grid-column: 3; }
-}
 @media (min-width: 1500px) { .xmas-page .container.wide { max-width: 96vw; } }
 
 /* Carrusel de ganadores: baja de arriba hacia abajo en bucle */
@@ -457,7 +417,7 @@ body { padding-top: env(safe-area-inset-top); -webkit-tap-highlight-color: trans
   .xmas-page .xmas-title { font-size: 1.1rem; margin: 0; }
   .xmas-page .topbar .btn { min-height: 0; padding: 6px 12px; font-size: .8rem; }
   .winners-rail .float { grid-template-columns: 30px 1fr; padding: 4px 8px 4px 4px; }
-  .winners-rail .float img, .winners-rail .float .xmas-initials { width: 30px !important; height: 30px !important; }
+  .winners-rail .float :is(img, canvas), .winners-rail .float .xmas-initials { width: 30px !important; height: 30px !important; }
 }
 /* Cada cara entra con un pequeño salto; el número cae como en una máquina tragamonedas */
 /* Foto y número entran deslizándose; la duración (--flip) la pone la ruleta según su ritmo:
@@ -483,22 +443,17 @@ body { padding-top: env(safe-area-inset-top); -webkit-tap-highlight-color: trans
   .xmas-page .stage { grid-template-columns: 64px minmax(0, 1fr) minmax(190px, 34vw); gap: 10px; }
   .xmas-page .winners-rail > .xmas-label { font-size: .62rem; text-align: center; }
   .xmas-page .winners-rail .float { grid-template-columns: 1fr; justify-items: center; padding: 4px 2px; row-gap: 2px; }
-  .xmas-page .winners-rail .float img, .xmas-page .winners-rail .float .xmas-initials { grid-row: auto; width: 30px !important; height: 30px !important; font-size: .65rem !important; }
+  .xmas-page .winners-rail .float :is(img, canvas), .xmas-page .winners-rail .float .xmas-initials { grid-row: auto; width: 30px !important; height: 30px !important; font-size: .65rem !important; }
   .xmas-page .winners-rail .w-num { font-size: .7rem; }
   .xmas-page .winners-rail .w-name { display: none; }
   .xmas-page .xmas-card.winner { padding: 8px 10px; }
-}
-@media (max-width: 900px) and (max-aspect-ratio: 4/3) and (min-height: 700px) {
-  .xmas-page .xmas-card.winner { grid-template-columns: minmax(0, 1fr) 84px minmax(0, auto) minmax(0, 1fr); padding: 12px 14px; }
-  .xmas-page .xmas-face :is(img, canvas), .xmas-page .xmas-face .xmas-initials { width: 80px !important; height: 80px !important; font-size: 1.6rem !important; }
-  .xmas-page .xmas-card .num { font-size: 2rem; }
 }
 
 /* ---------- Pantallas gigantes (2K / 4K): todo crece en proporción ---------- */
 /* La ruleta usa rem, así que subir la letra base agranda recuadro, ganadores, títulos y botones a la vez */
 @media (min-width: 2200px) and (min-height: 1100px) { html:has(.xmas-page) { font-size: .833vw; } }
 .winners-rail .float { grid-template-columns: 2.5rem 1fr; }
-.winners-rail .float img, .winners-rail .float .xmas-initials { width: 2.5rem !important; height: 2.5rem !important; }
+.winners-rail .float :is(img, canvas), .winners-rail .float .xmas-initials { width: 2.5rem !important; height: 2.5rem !important; }
 .xmas-page .xmas-card.winner { border-radius: 1.4rem; }
 
 /* ---------- Modo presentador ---------- */
@@ -532,7 +487,7 @@ html[data-presenter][data-idle] .xmas-page, html[data-presenter][data-idle] .xma
 .xmas-done-list li { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left;
   padding: 10px 14px 10px 10px; border-radius: 18px; background: linear-gradient(135deg, rgba(122,11,28,.8), rgba(15,123,63,.5)); border: 1.5px solid rgba(246,211,101,.6);
   box-shadow: 0 10px 22px rgba(0,0,0,.35); animation: drop .8s cubic-bezier(.2, 1.35, .4, 1) both; }
-.xmas-done-list li > img, .xmas-done-list li > .xmas-initials { grid-row: span 2; border-radius: 50%; object-fit: cover; border: 3px solid #f6d365; }
+.xmas-done-list li > :is(img, canvas), .xmas-done-list li > .xmas-initials { display: block; grid-row: span 2; border-radius: 50%; object-fit: cover; border: 3px solid #f6d365; }
 .xmas-done-pos { grid-row: span 2; font-weight: 900; color: #f6d365; font-size: 1.1rem; min-width: 1.4em; text-align: center; }
 .xmas-done-list .w-num { font-weight: 900; color: #f6d365; font-size: 1.25rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .xmas-done-list .w-name { color: #fff8ec; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -713,32 +668,6 @@ html[data-presenter][data-idle] .hidden-logout button { cursor: none; }
 .qr-msg { margin: 0; }
 .qr-raw { margin: 0; word-break: break-all; opacity: .75; }
 
-/* ---------- Celular vertical: ganadores en una fila entre la ruleta y el recuadro ---------- */
-/* (antes eran una columna angosta a la izquierda: tarjetas cortadas, la ruleta más chica y un hueco vacío abajo) */
-@media (max-width: 900px) and (max-aspect-ratio: 4/3) {
-  .xmas-page .stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
-  .xmas-page .wheel-box, .xmas-page .winners-rail.empty + .wheel-box { grid-column: 1; grid-row: 1; justify-self: center; align-self: center; }
-  .xmas-page .winners-rail { grid-column: 1; grid-row: 2; width: 100%; flex-direction: row; align-items: center; gap: 8px; min-height: 0; }
-  .xmas-page .winners-rail.empty { display: none; }
-  .xmas-page .winners-rail > .xmas-label { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .62rem; line-height: 1.15; text-align: center; max-width: 64px; }
-  .xmas-page .winners-rail .w-reset { font-size: .6rem; padding: 2px 6px; }
-  .xmas-page .winners-rail .rail-window { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain;
-    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
-  .xmas-page .winners-rail .rail-window::-webkit-scrollbar { display: none; }
-  .xmas-page .winners-rail .rail-window ul { display: flex; flex-direction: row; gap: 6px; padding: 2px 16px 2px 0; animation: none !important; transform: none !important; }
-  .xmas-page .winners-rail .rail-window li { flex: none; padding: 0; animation: none; }
-  .xmas-page .winners-rail .float { display: flex; align-items: center; gap: 6px; width: max-content; padding: 4px 10px 4px 4px; border-radius: 12px; animation: none; }
-  .xmas-page .winners-rail .float img, .xmas-page .winners-rail .float .xmas-initials { flex: none; width: 32px !important; height: 32px !important; font-size: .7rem !important; }
-  .xmas-page .winners-rail .w-num { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; font-size: .78rem; line-height: 1.1; white-space: nowrap; }
-  .xmas-page .winners-rail .w-pos { min-width: 0; font-size: .8em; }
-  .xmas-page .winners-rail .w-name { display: none; }
-  /* En el teléfono no hay "pasar el mouse": la X para quitar al ganador se ve siempre, roja y grande para el dedo */
-  .xmas-page .winners-rail .float:has(.w-del) { padding-right: 36px; }
-  .xmas-page .winners-rail .w-del { width: 26px; height: 26px; right: 5px; font-size: .78rem; font-weight: 700; opacity: 1; background: #c62828; border-color: #ffcdd2; }
-  .xmas-page .winners-rail .w-del::after { content: ""; position: absolute; inset: -7px; }
-  .xmas-page .winners-rail .w-del:disabled { opacity: .35; }
-  .xmas-page .xmas-card.winner { grid-column: 1; grid-row: 3; }
-}
 /* La ruleta nunca hace scroll en el teléfono (ni el "rebote" al arrastrar) */
 html:has(.xmas-page) { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body:has(.xmas-page) { height: 100%; margin: 0; padding: 0; overflow: hidden; overscroll-behavior: none; }
@@ -896,40 +825,93 @@ html[data-presenter] .photo-prep-alt, .is-mirror .photo-prep-alt { display: inli
 .nombres-audit-card { margin-top: 18px; }
 .audit-table-wrap { max-height: 420px; overflow-y: auto; }
 
+/* ---------- Bloque único y definitivo para celular vertical (todos los modos) ---------- */
 @media (max-width: 900px) and (max-aspect-ratio: 4/3) {
   .xmas-page { overflow-y: auto; overflow-x: hidden; }
-  .xmas-page .container { padding: calc(18px + env(safe-area-inset-top, 0px)) 10px max(32px, calc(22px + env(safe-area-inset-bottom, 0px))); }
-  .xmas-page .stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; align-content: center; justify-items: center; gap: 12px; }
-  .xmas-page .xmas-card.winner > .xmas-label.is-ref { font-size: .82rem; }
-  .xmas-page .preload-status { display: none; }
-  .xmas-page .topbar { gap: 6px; }
+  .xmas-page .container { padding: calc(16px + env(safe-area-inset-top, 0px)) 10px max(24px, calc(18px + env(safe-area-inset-bottom, 0px))); }
+  .xmas-page .topbar { margin-bottom: 6px; gap: 6px; }
+  .xmas-page .xmas-title { font-size: 1.12rem; margin: 0; }
   .xmas-page .topbar-tools { gap: 6px; flex-wrap: nowrap; }
   .xmas-page .topbar-tools .btn { min-height: 0; padding: 6px 10px; font-size: .78rem; white-space: nowrap; }
   .xmas-page .topbar-tools form { display: contents; }
+  .xmas-page .preload-status { display: none; }
+
+  .xmas-page .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+  .xmas-page .wheel-box, .xmas-page .winners-rail.empty + .wheel-box { order: 1; flex: none; margin: 0 auto; }
+
+  /* Fila horizontal limpia de ganadores entre la ruleta y la tarjeta */
+  .xmas-page .winners-rail { order: 2; width: 100%; flex: none; flex-direction: row; align-items: center; gap: 8px; min-height: 0; }
+  .xmas-page .winners-rail.empty { display: none; }
+  .xmas-page .winners-rail > .xmas-label { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .62rem; line-height: 1.15; text-align: center; max-width: 64px; }
   .xmas-page .winners-rail.is-names > .xmas-label { max-width: 72px; font-size: .62rem; }
+  .xmas-page .winners-rail .w-reset { margin-left: 0; font-size: .6rem; padding: 2px 6px; }
+  .xmas-page .winners-rail .rail-window { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain;
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  .xmas-page .winners-rail .rail-window::-webkit-scrollbar { display: none; }
+  .xmas-page .winners-rail .rail-window ul { display: flex; flex-direction: row; gap: 6px; padding: 2px 16px 2px 0; animation: none !important; transform: none !important; }
+  .xmas-page .winners-rail .rail-window li { flex: none; padding: 0; animation: none; }
+  .xmas-page .winners-rail .float { display: flex; align-items: center; gap: 6px; width: max-content; padding: 4px 10px 4px 4px; border-radius: 12px; animation: none; }
+  .xmas-page .winners-rail .float :is(img, canvas), .xmas-page .winners-rail .float .xmas-initials { flex: none; width: 32px !important; height: 32px !important; font-size: .7rem !important; border-radius: 50%; border: 2px solid #f6d365; object-fit: cover; display: block; }
+  .xmas-page .winners-rail .float .xmas-initials { display: grid; }
+  .xmas-page .winners-rail .w-num { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; font-size: .78rem; line-height: 1.1; white-space: nowrap; }
+  .xmas-page .winners-rail .w-pos { min-width: 0; font-size: .8em; }
+  .xmas-page .winners-rail .w-name { display: none; }
   .xmas-page .winners-rail.is-names .w-name { display: inline; font-size: .8rem; max-width: 42vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .xmas-page .winners-rail.is-names .float { padding: 6px 10px; gap: 6px; }
+  .xmas-page .winners-rail .float:has(.w-del) { padding-right: 36px; }
   .xmas-page .winners-rail.is-names .float:has(.w-del) { padding-right: 36px; }
-  .xmas-page .xmas-card.winner { height: auto !important; max-height: none; min-height: 0; padding: 10px 12px; }
+  .xmas-page .winners-rail .w-del { width: 26px; height: 26px; right: 5px; font-size: .78rem; font-weight: 700; opacity: 1; background: #c62828; border-color: #ffcdd2; }
+  .xmas-page .winners-rail .w-del::after { content: ""; position: absolute; inset: -7px; }
+  .xmas-page .winners-rail .w-del:disabled { opacity: .35; }
+
+  /* Tarjeta fija de 2 columnas: la foto NUNCA se mueve al cambiar el largo del nombre */
+  .xmas-page .xmas-card.winner { order: 3; width: 100%; flex: none; height: auto !important; max-height: none; min-height: 0; overflow: hidden; padding: 10px 12px;
+    display: grid; grid-template-columns: 66px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: center; text-align: left; }
+  .xmas-page .xmas-card.winner > .xmas-label { grid-column: 1 / -1; text-align: center; font-size: .78rem; line-height: 1.2; margin-bottom: 2px; }
+  .xmas-page .xmas-card.winner > .xmas-label.is-ref { font-size: .82rem; }
+  .xmas-page .xmas-face { grid-column: 1; grid-row: 2 / span 3; width: 64px; height: 64px; margin: 0; display: grid; place-items: center; animation: none !important; }
+  .xmas-page .xmas-face .face-stack { width: 64px; height: 64px; display: block; }
+  .xmas-page .xmas-face :is(img, canvas), .xmas-page .xmas-face .xmas-initials { width: 64px !important; height: 64px !important; font-size: 1.35rem !important; border-width: 3px; box-shadow: 0 0 0 3px #0f7b3f; }
+  .xmas-page .xmas-card .num { grid-column: 2; grid-row: 2; min-width: 0; font-size: 1.55rem; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; animation: none !important; }
+  .xmas-page .xmas-name { grid-column: 2; grid-row: 3; min-width: 0; font-size: .96rem; line-height: 1.2; min-height: 1.2em; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .xmas-page .xmas-rank { grid-column: 2; grid-row: 4; min-width: 0; display: block !important; font-size: .76rem; line-height: 1.2; min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .xmas-page .xmas-btn { grid-column: 1 / -1; margin-top: 6px; min-height: 44px; padding: 9px 12px; font-size: 1rem; }
+  .xmas-page .xmas-card > .error { grid-column: 1 / -1; margin: 4px 0 0; }
+
+  /* Regulador de velocidad compacto en 1 sola fila */
+  .xmas-page .speed-control { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 8px; }
+  .xmas-page .speed-head { order: 2; margin: 0; flex: none; gap: 0; }
+  .xmas-page .speed-head label { display: none; }
+  .xmas-page .speed-val { font-size: .72rem; min-width: 56px; text-align: right; white-space: nowrap; }
+  .xmas-page .speed-row { order: 1; flex: 1; min-width: 0; gap: 6px; }
+  .xmas-page .speed-step { width: 26px; height: 26px; font-size: .8rem; }
+
+  /* Modo Solo nombres mantiene centrado en flex */
   .xmas-page .xmas-card.winner.is-names { height: auto !important; max-height: none; min-height: 0; width: 100%;
     display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 10px 12px; }
   .xmas-page .xmas-card.winner.is-names .names-emblem svg { width: 26px; height: 26px; }
   .xmas-page .xmas-card.winner.is-names .names-spotlight { font-size: clamp(1.05rem, 4.6vw, 1.4rem); min-height: 1.4em;
-    padding: 6px 10px; line-height: 1.18; -webkit-line-clamp: 2; }
+    padding: 6px 10px; line-height: 1.18; -webkit-line-clamp: 2; animation: none !important; }
   .xmas-page .xmas-card.winner.is-names .xmas-btn { margin-top: 2px; min-height: 44px; padding: 8px 14px; font-size: 1rem; }
 }
 @media (max-width: 900px) and (max-aspect-ratio: 4/3) and (max-height: 700px) {
   .xmas-page .xmas-card.winner.is-names .names-emblem { display: none; }
 }
 @media (max-width: 600px) {
-  .win-overlay.is-names { padding: 14px; overflow-y: auto; }
-  .win-overlay.is-names .win-title { font-size: clamp(2.1rem, 11vw, 3.6rem); }
+  .win-overlay { padding: 14px; overflow-y: auto; }
+  .win-content { width: 100%; max-width: 100%; }
+  .win-title { font-size: clamp(2.1rem, 11vw, 3.6rem); }
+  .win-face { margin: 10px auto 6px; }
+  .win-face :is(img, canvas), .win-face .xmas-initials { width: 128px !important; height: 128px !important; font-size: 2.8rem !important; }
+  .win-num { font-size: clamp(1.9rem, 9vw, 3rem); }
+  .win-name { font-size: clamp(1.2rem, 5.5vw, 1.8rem); word-break: break-word; }
+  .win-actions { width: 100%; gap: 8px; margin-top: 14px; }
+  .win-actions .btn { flex: 1 1 46%; min-height: 44px; padding: 10px 12px; font-size: .95rem; }
+
   .win-overlay.is-names .win-crest { width: 82vw; margin: 6px auto 10px; gap: 10px; }
   .win-overlay.is-names .win-crest svg { width: 36px; height: 36px; }
   .win-overlay.is-names .win-name-banner { width: 100%; padding: 16px; border-radius: 18px; }
   .win-overlay.is-names .win-name-only { font-size: clamp(1.4rem, 6.8vw, 2.4rem); line-height: 1.15; }
-  .win-overlay.is-names .win-actions { width: 100%; gap: 8px; margin-top: 14px; }
-  .win-overlay.is-names .win-actions .btn { flex: 1 1 46%; min-height: 44px; padding: 10px 12px; font-size: .95rem; }
 
   .nombres-topbar { flex-direction: column; align-items: stretch; gap: 10px; }
   .nombres-top-actions { width: 100%; }
