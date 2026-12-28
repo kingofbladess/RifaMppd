@@ -7,11 +7,19 @@ import { getActiveRaffle } from "@/lib/participants";
 import { getSession } from "@/lib/auth";
 import { readModo, getCadetWheel, ruletaVisible, ganadoresCadetes } from "@/lib/cadetes-store";
 import { getNombresWheel } from "@/lib/nombres-store";
+import { readWheelState } from "@/lib/wheel-state";
+import { normalizeWheelSpeed } from "@/lib/wheel-speed";
 
 export const dynamic = "force-dynamic";
 
 async function RuletaPageContent({ espejo }: { espejo: boolean }) {
-  const [raffle, modo, session] = await Promise.all([getActiveRaffle(), readModo(), getSession()]);
+  const [raffle, modo, session, wheelState] = await Promise.all([
+    getActiveRaffle(),
+    readModo(),
+    getSession(),
+    readWheelState().catch(() => null),
+  ]);
+  const initialSpeed = normalizeWheelSpeed(wheelState?.speed);
   const isNombresRole = session?.role === "nombres";
   const isRuletaRole = session?.role === "ruleta";
   // La TV es un espejo: muestra en vivo lo que se gira desde otra pantalla. Un admin puede verlo con ?espejo=1.
@@ -117,7 +125,7 @@ async function RuletaPageContent({ espejo }: { espejo: boolean }) {
                   : <a className="btn secondary xmas-ghost" href="/admin">Panel</a>}
           </div>
         </div>
-        <Wheel participants={participants} pastWinners={winners} digits={digits} canManage={canManage} mirror={mirror} modo={modo} drawIds={drawIds} otherWinners={otherWinners} />
+        <Wheel participants={participants} pastWinners={winners} digits={digits} canManage={canManage} mirror={mirror} modo={modo} drawIds={drawIds} otherWinners={otherWinners} initialSpeed={initialSpeed} />
       </main>
       {mirror && <HiddenLogout />}
     </div>

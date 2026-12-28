@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getActiveRaffle, fetchAll } from "@/lib/participants";
 import { readWheelState } from "@/lib/wheel-state";
+import { normalizeWheelSpeed } from "@/lib/wheel-speed";
 import { getSession } from "@/lib/auth";
 import { readEligibilityList } from "@/lib/raffle-eligibility-store";
 import { eligibleRafflePool } from "@/lib/raffle-eligibility";
@@ -30,16 +31,17 @@ export async function GET() {
   } catch (e) {
     return NextResponse.json({ error: (e as { message?: string })?.message ?? "Error" }, { status: 503 });
   }
+  const speed = normalizeWheelSpeed(state?.speed);
   if (session?.role === "nombres" && modo !== "nombres") {
-    return NextResponse.json({ modo, draws: [], closed: null }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ modo, draws: [], closed: null, speed }, { headers: { "Cache-Control": "no-store" } });
   }
   if (session?.role === "ruleta" && modo !== "normal") {
-    return NextResponse.json({ modo, draws: [], closed: null }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ modo, draws: [], closed: null, speed }, { headers: { "Cache-Control": "no-store" } });
   }
   if (modo === "nombres") {
     try {
       const draws = await readNombreDraws();
-      return NextResponse.json({ modo, draws: draws.map((d) => ({ participantId: d.id })), closed: state?.closed ?? null },
+      return NextResponse.json({ modo, draws: draws.map((d) => ({ participantId: d.id })), closed: state?.closed ?? null, speed },
         { headers: { "Cache-Control": "no-store" } });
     } catch (e) {
       return NextResponse.json({ error: (e as { message?: string })?.message ?? "Error" }, { status: 503 });
@@ -48,20 +50,20 @@ export async function GET() {
   if (modo === "cadetes") {
     try {
       const cedulas = await readCadetDraws();
-      return NextResponse.json({ modo, draws: cedulas.map((c) => ({ participantId: cadeteId(c) })), closed: state?.closed ?? null },
+      return NextResponse.json({ modo, draws: cedulas.map((c) => ({ participantId: cadeteId(c) })), closed: state?.closed ?? null, speed },
         { headers: { "Cache-Control": "no-store" } });
     } catch (e) {
       return NextResponse.json({ error: (e as { message?: string }).message ?? "Error" }, { status: 503 });
     }
   }
-  if (!raffle) return NextResponse.json({ modo, draws: [] }, { headers: { "Cache-Control": "no-store" } });
+  if (!raffle) return NextResponse.json({ modo, draws: [], speed }, { headers: { "Cache-Control": "no-store" } });
   // En tandas: Supabase entrega como máximo 1000 filas por consulta y la TV debe ver la lista completa.
   const sb = supabaseAdmin();
   try {
     const data = await fetchAll<{ participant_id: string }>((from, to) => sb.from("draws").select("participant_id")
       .eq("raffle_id", raffle.id).order("created_at", { ascending: true }).order("id").range(from, to));
     // closed: el último ganador al que el admin le cerró el cartel (la TV cierra el suyo igual).
-    return NextResponse.json({ modo, draws: data.map((d) => ({ participantId: d.participant_id })), closed: state?.closed ?? null },
+    return NextResponse.json({ modo, draws: data.map((d) => ({ participantId: d.participant_id })), closed: state?.closed ?? null, speed },
       { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return NextResponse.json({ error: (e as { message?: string }).message ?? "Error" }, { status: 500 });

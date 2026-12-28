@@ -763,6 +763,20 @@ body:has(.xmas-page) { height: 100%; margin: 0; padding: 0; overflow: hidden; ov
 /* Modo presentador (pantalla de la TV): sin botones en pantalla. Se gira con Espacio; Esc o clic cierra el cartel. */
 html[data-presenter] .xmas-card .xmas-btn, html[data-presenter] .win-actions { display: none !important; }
 
+/* Regulador de velocidad de la ruleta (oculto en TV espejo y modo presentador) */
+.speed-control { width: 100%; grid-column: 1 / -1; margin-top: 8px; padding: 6px 10px; border-radius: 12px;
+  background: rgba(0,0,0,.22); border: 1px solid rgba(246,211,101,.28); }
+.speed-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: .74rem; }
+.speed-head label { margin: 0; font-weight: 700; color: rgba(255,248,236,.85); letter-spacing: .03em; }
+.speed-val { font-weight: 800; color: #f6d365; }
+.speed-row { display: flex; align-items: center; gap: 8px; }
+.speed-range { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; height: 22px; accent-color: #f6d365; cursor: pointer; }
+.speed-step { width: 28px; height: 28px; padding: 0; border-radius: 8px; border: 1px solid rgba(246,211,101,.35);
+  background: rgba(255,255,255,.08); color: #fff8ec; cursor: pointer; display: grid; place-items: center; font-size: .85rem; flex: none; }
+.speed-step:hover:not(:disabled) { background: rgba(246,211,101,.22); }
+.speed-step:disabled { opacity: .35; cursor: default; }
+html[data-presenter] .speed-control, .is-mirror .speed-control { display: none !important; }
+
 /* Módulo privado de administración de elegibles. */
 .list-module-tabs, .list-module-add, .list-module-save, .list-module-pagination { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 20px 0; }
 .list-module-add { align-items: end; }

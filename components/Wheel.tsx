@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Fireworks from "./Fireworks";
 import WavingFlag from "./WavingFlag";
 import { CARD_INTERVAL_MS, prepareSpinPhotos, preloadPhotos, pausePhotoPreload, type PreloadStatus } from "@/lib/spin-photos";
+import { DEFAULT_WHEEL_SPEED, normalizeWheelSpeed, wheelSpeedConfig, type WheelSpeedLevel } from "@/lib/wheel-speed";
 
 // cedula: ya formateada (12.345.678); es lo que se muestra en la TV en lugar del número de rifa.
 export type WheelParticipant = { id: string; name: string; number: number; cedula: string; rank: string | null; photoUrl: string | null };
@@ -15,10 +16,7 @@ const LIGHT = new Set(["#d4a017", "#f4efe1"]);
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const SIZE = 1000;
 const TAU = Math.PI * 2;
-const SPIN_MS = 6600;     // duración del giro en modo TV espejo
-const DECEL_MS = 7400;    // giro del operador, incluido el arranque mientras responde el servidor
-const TURNS = 4;          // vueltas mínimas en modo normal
-const MIRROR_TURNS = 3;   // vueltas mínimas en modo TV espejo
+const SPIN_MS = 6600;     // referencia del perfil de aceleración/frenado
 const BULBS = 28;
 const KICK: Keyframe[] = [
   { transform: "translateX(-50%) rotate(0)" },
@@ -131,7 +129,7 @@ function useSounds() {
 // Espejo (usuario TV): no tiene botones; repite en vivo los giros que se hacen desde otra pantalla.
 const MIRROR_POLL_MS = 450;
 
-export default function Wheel({ participants: initial, pastWinners = [], digits, canManage = false, mirror = false, modo = "normal", drawIds, otherWinners = [] }: { participants: WheelParticipant[]; pastWinners?: WheelParticipant[]; digits: number; canManage?: boolean; mirror?: boolean; modo?: "normal" | "cadetes" | "nombres"; drawIds?: string[]; otherWinners?: WheelParticipant[] }) {
+export default function Wheel({ participants: initial, pastWinners = [], digits, canManage = false, mirror = false, modo = "normal", drawIds, otherWinners = [], initialSpeed = DEFAULT_WHEEL_SPEED }: { participants: WheelParticipant[]; pastWinners?: WheelParticipant[]; digits: number; canManage?: boolean; mirror?: boolean; modo?: "normal" | "cadetes" | "nombres"; drawIds?: string[]; otherWinners?: WheelParticipant[]; initialSpeed?: WheelSpeedLevel }) {
   const isNames = modo === "nombres";
   // Quien gana sale de la ruleta para que no pueda volver a salir.
   const [participants, setParticipants] = useState(initial);
@@ -174,6 +172,9 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
   const closedRef = useRef<string | null>(null); // último cartel que cerró el admin (espejo)
   const [closedTick, setClosedTick] = useState(0);
   const winTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); // espera antes del cartel de ganador
+  const [speed, setSpeed] = useState<WheelSpeedLevel>(() => normalizeWheelSpeed(initialSpeed));
+  const speedRef = useRef<WheelSpeedLevel>(normalizeWheelSpeed(initialSpeed));
+  const speedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mountedRef = useRef(true);
   const rafRef = useRef(0);
   useEffect(() => {
@@ -182,9 +183,25 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       mountedRef.current = false;
       cancelAnimationFrame(rafRef.current);
       clearTimeout(winTimer.current);
+      clearTimeout(speedTimerRef.current);
       pausePhotoPreload(false);
     };
   }, []);
+
+  const onSpeedChange = useCallback((nextRaw: WheelSpeedLevel) => {
+    const next = normalizeWheelSpeed(nextRaw);
+    setSpeed(next);
+    speedRef.current = next;
+    if (mirror) return;
+    clearTimeout(speedTimerRef.current);
+    speedTimerRef.current = setTimeout(() => {
+      void fetch("/api/draw/velocidad", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ speed: next }),
+      }).catch(() => {});
+    }, 200);
+  }, [mirror]);
 
   // Solo admin: quitar un ganador (vuelve a la ruleta) o todos, para repetir pruebas.
   const removeWinner = useCallback(async (w: WheelParticipant | null) => {
@@ -494,7 +511,14 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       try {
         const res = await fetch("/api/draw", { cache: "no-store", signal: AbortSignal.timeout(4500) });
         if (res.ok) {
-          const { draws, closed, modo: modoAhora } = (await res.json()) as { draws: { participantId: string }[]; closed?: string | null; modo?: string };
+          const { draws, closed, modo: modoAhora, speed: serverSpeed } = (await res.json()) as { draws: { participantId: string }[]; closed?: string | null; modo?: string; speed?: number };
+          if (serverSpeed !== undefined) {
+            const normalized = normalizeWheelSpeed(serverSpeed);
+            if (normalized !== speedRef.current) {
+              speedRef.current = normalized;
+              setSpeed(normalized);
+            }
+          }
           const modeChanged = !!modoAhora && modoAhora !== modo;
           if (modeChanged && !busy.current) { location.reload(); return; }
           closedRef.current = closed ?? null;
@@ -557,6 +581,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
     setFetching(!mirrored);
     highlight.current = -1;
 
+    const cfg = wheelSpeedConfig(speedRef.current);
     const PEGS = Math.min(n, 32), pegArc = TAU / PEGS;
     let lastTick = 0, lastBlink = 0, lastPeg = -1;
     let preSpinRunning = false;
@@ -585,7 +610,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
             rotation.current = preStart - 0.14 * Math.sin((Math.PI * dtMs) / 140);
           } else {
             const ramp = Math.min(1, (dtMs - 140) / 280);
-            const omega = 9.0 * (ramp * ramp * (3 - 2 * ramp));
+            const omega = cfg.preOmega * (ramp * ramp * (3 - 2 * ramp));
             rotation.current += omega * stepSec;
             speed = Math.max(0.8, omega / 3.5);
           }
@@ -643,8 +668,8 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       const start = rotation.current;
       const isLiveSpin = !mirrored;
       const preElapsedMs = preT0 ? performance.now() - preT0 : 0;
-      const durMs = isLiveSpin ? DECEL_MS - Math.min(1800, preElapsedMs) : SPIN_MS;
-      const minTurns = isLiveSpin ? Math.max(2, TURNS - Math.floor(preTurns)) : MIRROR_TURNS;
+      const durMs = isLiveSpin ? Math.max(cfg.minDecelMs, cfg.decelMs - Math.min(cfg.decelMs - cfg.minDecelMs, preElapsedMs)) : cfg.mirrorMs;
+      const minTurns = isLiveSpin ? Math.max(2, cfg.turns - Math.floor(preTurns)) : cfg.mirrorTurns;
       // Ángulo final: centro del segmento ganador bajo el puntero (arriba), con un pequeño desvío aleatorio
       const jitter = (Math.random() - 0.5) * seg * 0.6;
       let target = -Math.PI / 2 - (idx + 0.5) * seg + jitter;
@@ -717,7 +742,7 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
       const w = participants[idx];
       setWinner(w);
       setHistory((h) => [w, ...h]);
-      winTimer.current = setTimeout(() => { if (mountedRef.current) setShowWin(true); }, mirrored ? 300 : 350);
+      winTimer.current = setTimeout(() => { if (mountedRef.current) setShowWin(true); }, mirrored ? Math.max(180, cfg.revealMs - 50) : cfg.revealMs);
     } catch (e) {
       stopPreSpin();
       if (mountedRef.current) {
@@ -899,6 +924,29 @@ export default function Wheel({ participants: initial, pastWinners = [], digits,
         <button className="btn xmas-btn" onClick={() => { if (winner && !spinning) { closeWin(); setQueued(true); } else { spin(); } }} disabled={spinning}>
           {spinning ? <><span className="spinner" /> Girando…</> : "🎁 Girar ruleta"}
         </button>
+        {!mirror && (
+          <div className="speed-control">
+            <div className="speed-head">
+              <label htmlFor="wheel-speed">Velocidad</label>
+              <span className="speed-val">{wheelSpeedConfig(speed).label}</span>
+            </div>
+            <div className="speed-row">
+              <button type="button" className="speed-step" onClick={() => onSpeedChange(normalizeWheelSpeed(speed - 1))} disabled={speed <= 1} aria-label="Más lento">🐢</button>
+              <input
+                id="wheel-speed"
+                className="speed-range"
+                type="range"
+                min={1}
+                max={5}
+                step={1}
+                value={speed}
+                aria-label="Velocidad de la ruleta"
+                onChange={(e) => onSpeedChange(normalizeWheelSpeed(Number(e.target.value)))}
+              />
+              <button type="button" className="speed-step" onClick={() => onSpeedChange(normalizeWheelSpeed(speed + 1))} disabled={speed >= 5} aria-label="Más rápido">⚡</button>
+            </div>
+          </div>
+        )}
         {photoProgress && <p className="small photo-prep" role="status">{photoProgress.total ? `${photoProgress.ready} / ${photoProgress.total} fotos revisadas` : "Consultando el sorteo…"}</p>}
         {photoNotice && <p className="small photo-prep" role="status">{photoNotice}</p>}
         {!isNames && preload && preload.total > 0 && preloadShown && !spinning && (
